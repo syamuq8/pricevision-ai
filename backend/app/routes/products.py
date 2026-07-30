@@ -208,7 +208,30 @@ async def search_by_text(
     # 1. Semantic match against catalog
     matches = AIService.semantic_search(req.query)
     from app.services.ai_service import PRODUCT_CATALOG
-    matched_product = matches[0] if matches else PRODUCT_CATALOG[0]
+    
+    if matches:
+        matched_product = matches[0]
+    else:
+        # Dynamically create product details for unrecognized item
+        words = req.query.strip().split()
+        brand = words[0].title() if words else "Generic"
+        if len(brand) > 15:
+            brand = "Generic"
+        product_id = "prod_dynamic_" + str(uuid.uuid4().hex[:6])
+        
+        matched_product = {
+            "id": product_id,
+            "title": req.query.title(),
+            "brand": brand,
+            "category": "Electronics" if any(w in req.query.lower() for w in ["phone", "laptop", "tv", "audio", "headphones", "watch", "camera", "pluse", "plus"]) else "Shopping Items",
+            "model_number": "GEN-" + str(random.randint(1000, 9999)),
+            "color": "Standard",
+            "variant": "Base",
+            "specs": f"Dynamically processed query: {req.query}",
+            "image_url": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&fit=crop",
+            "color": "Standard",
+            "variant": "Base"
+        }
     
     base_prices = {
         "prod_iphone15": 129900.0,
@@ -219,6 +242,12 @@ async def search_by_text(
         "prod_nescafe_gold": 950.0
     }
     base_price = base_prices.get(matched_product["id"], 5000.0)
+    # If dynamic phone/laptop, set a realistic base price
+    if matched_product["id"].startswith("prod_dynamic_"):
+        if any(w in req.query.lower() for w in ["phone", "pluse", "plus"]):
+            base_price = 45000.0
+        elif any(w in req.query.lower() for w in ["laptop", "macbook", "computer"]):
+            base_price = 85000.0
     
     # 2. Search other sites
     results = await provider_registry.search_all(

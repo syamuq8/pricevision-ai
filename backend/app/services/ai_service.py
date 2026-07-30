@@ -229,7 +229,34 @@ class AIService:
             except Exception as e:
                 print(f"PIL heuristic analysis failed: {e}")
                 
-        # 4. Final random fallback
+        # 4. Final dynamic fallback if override query or OCR text is available
+        if not matched_product:
+            text_source = ""
+            if original_filename and not any(ext in original_filename.lower() for ext in [".jpg", ".jpeg", ".png", ".webp", ".gif", "image-upload", "tmp_image"]):
+                text_source = original_filename
+            elif ocr_text.strip():
+                text_source = ocr_text
+                
+            if text_source.strip():
+                words = text_source.strip().split()
+                brand = words[0].title() if words else "Generic"
+                if len(brand) > 15:
+                    brand = "Generic"
+                product_id = "prod_dynamic_" + str(uuid.uuid4().hex[:6])
+                
+                matched_product = {
+                    "id": product_id,
+                    "title": text_source.title(),
+                    "brand": brand,
+                    "category": "Electronics" if any(w in text_source.lower() for w in ["phone", "laptop", "tv", "audio", "headphones", "watch", "camera"]) else "Shopping Items",
+                    "model_number": "GEN-" + str(random.randint(1000, 9999)),
+                    "color": "Standard",
+                    "variant": "Base",
+                    "specs": f"Dynamically matched from override/OCR: {text_source}",
+                    "image_url": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&fit=crop"
+                }
+
+        # 5. Final random fallback
         if not matched_product:
             matched_product = random.choice(PRODUCT_CATALOG)
             
