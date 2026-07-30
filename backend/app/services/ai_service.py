@@ -20,7 +20,7 @@ def get_embedding_model():
     global model_instance
     if model_instance is None:
         from sentence_transformers import SentenceTransformer
-        model_instance = SentenceTransformer('all-MiniLM-L6-v2')
+        model_instance = SentenceTransformer('all-mpnet-base-v2')
     return model_instance
 
 HAS_TRANSFORMERS = False
@@ -367,7 +367,25 @@ class AIService:
                 # Compare last vector (query) with the others
                 similarities = cosine_similarity(tfidf_matrix[-1], tfidf_matrix[:-1])[0]
                 for i, score in enumerate(similarities):
-                    results.append((PRODUCT_CATALOG[i], float(score)))
+                    product = PRODUCT_CATALOG[i]
+                    boosted_score = score
+                    
+                    # A. Brand boost (+0.3)
+                    if product["brand"].lower() in query.lower():
+                        boosted_score += 0.3
+                        
+                    # B. Model number boost (+0.5)
+                    clean_query = re.sub(r'[^a-zA-Z0-9\s]', ' ', query.lower())
+                    clean_model = re.sub(r'[^a-zA-Z0-9]', '', product["model_number"].lower())
+                    if clean_model and clean_model in clean_query.replace(" ", ""):
+                        boosted_score += 0.5
+                        
+                    # C. Keywords overlap boost (+0.1 per word)
+                    for k in product["keywords"]:
+                        if re.search(r"\b" + re.escape(k) + r"\b", query.lower()):
+                            boosted_score += 0.1
+                            
+                    results.append((product, boosted_score))
                 results.sort(key=lambda x: x[1], reverse=True)
                 return [item[0] for item in results if item[1] > 0.05]
             except Exception as e:
