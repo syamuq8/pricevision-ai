@@ -59,7 +59,8 @@ async def search_by_image(
     results = await provider_registry.search_all(
         product_title=ai_details["product_name"],
         category=ai_details["category"],
-        base_price=base_price
+        base_price=base_price,
+        product_id=ai_details["product_id"]
     )
     
     # 3. Record price history dynamically for mock data
@@ -143,7 +144,8 @@ async def search_by_url(
     results = await provider_registry.search_all(
         product_title=extracted["title"],
         category=extracted["category"],
-        base_price=base_price
+        base_price=base_price,
+        product_id=extracted["product_id"]
     )
     
     # 3. Record price history dynamically for mock data
@@ -253,7 +255,8 @@ async def search_by_text(
     results = await provider_registry.search_all(
         product_title=req.query,
         category=matched_product["category"],
-        base_price=base_price
+        base_price=base_price,
+        product_id=matched_product["id"]
     )
     
     # 3. Seeding past history
