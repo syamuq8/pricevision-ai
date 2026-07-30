@@ -23,6 +23,7 @@ class TextSearchRequest(BaseModel):
 @router.post("/search/image")
 async def search_by_image(
     file: UploadFile = File(...),
+    query: Optional[str] = Form(None),
     current_user: Optional[Dict] = Depends(get_current_user_optional)
 ):
     # Save the file to upload directory
@@ -39,8 +40,8 @@ async def search_by_image(
             detail=f"Failed to save uploaded image: {e}"
         )
         
-    # 1. Analyze image using AI Service
-    ai_details = AIService.analyze_image(file_path, file.filename)
+    # 1. Analyze image using AI Service (use search override query if provided)
+    ai_details = AIService.analyze_image(file_path, query or file.filename)
     
     # Base prices for catalog items to keep calculations stable
     base_prices = {

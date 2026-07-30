@@ -1,0 +1,130 @@
+# PriceVision AI — Project Documentation & Guide
+
+Welcome to the official developer and user documentation for **PriceVision AI**. This document provides an easy-to-understand overview of the platform's architecture, setup instructions, core files, and usage.
+
+---
+
+## 📐 Architecture & Workflow
+
+PriceVision AI utilizes a **Unified Single-Port Architecture** where the React frontend compiles into static files served directly by the FastAPI backend. This allows the entire platform to run on a single host.
+
+```text
+  ┌─────────────────────────────────────────────────────────┐
+  │                     Browser Client                      │
+  └────────────┬─────────────────────────────▲──────────────┘
+               │ Requests Web Page           │ Serves Static Files
+               ▼                             │
+  ┌──────────────────────────────────────────┴──────────────┐
+  │                FastAPI Server - Port 8000                │
+  └────────────┬─────────────────────────────▲──────────────┘
+               │ Processes Requests          │ Reads / Writes
+               ▼                             ▼
+  ┌────────────────────────┐    ┌───────────────────────────┐
+  │   13 E-Commerce APIs   │    │  Database Controller      │
+  │   (Amazon, Flipkart)   │    │  (SQLite fallback / Mongo)│
+  └────────────────────────┘    └───────────────────────────┘
+```
+
+---
+
+## 📁 Project Directory Structure
+
+Here is a map of the key directories and files in the repository:
+
+```text
+pricevision-ai/
+├── app.py                     # Root runner (starts unified FastAPI server with hot-reload)
+├── run_app.bat                # 1-Click Windows launcher script
+├── README.md                  # Quick start instructions & live URL link
+├── backend/                   # Python FastAPI Server
+│   ├── app/
+│   │   ├── config.py          # Port, database, and folder configurations
+│   │   ├── database.py        # SQLite / MongoDB fallback adapter
+│   │   ├── main.py            # API routing, CORS, and React static file mount
+│   │   ├── routes/            # API Router handlers (Auth, Wishlist, Admin, etc.)
+│   │   └── services/          # Business logic (Vision matching, Scrapers)
+│   ├── run.py                 # Backend-only runner script
+│   └── requirements.txt       # Python backend dependencies
+└── frontend/                  # React Vite Frontend Application
+    ├── dist/                  # Precompiled production build assets (HTML, CSS, JS)
+    ├── src/
+    │   ├── components/        # Reusable UI Elements (Sidebar, Charts)
+    │   ├── context/           # React State Contexts (Auth, Theme)
+    │   ├── pages/             # Layout Pages (Dashboard, SearchResults, Wishlist)
+    │   ├── App.jsx            # Application root component
+    │   └── main.jsx           # Mounts React and intercepts local dev API requests
+    └── tailwind.config.js     # Theme color and font setup
+```
+
+---
+
+## 🌟 Core Features
+
+### 1. Dual-Input Price Comparison
+* **Image Scan (Google Lens Style)**: Users upload product packaging photos. The backend runs an **EasyOCR** pipeline to extract texts (brand name, model, serial codes) and matches them to catalog entries.
+* **URL Slug Extractor**: Users paste product URL slugs. The system automatically parses the product name and queries search results immediately.
+
+### 2. Multi-Store Coverage (13 Platforms)
+Searches are dynamically executed across 13 leading e-commerce platforms in India:
+* **Electronics**: Amazon, Flipkart, Croma, Reliance Digital, Vijay Sales, JioMart
+* **Fashion & Cosmetics**: Myntra, Ajio, Nykaa, Tata Cliq
+* **Baby Products & Family**: FirstCry, Meesho, Snapdeal
+
+### 3. Smart AI Recommendation Engine
+Ranks offers into categories:
+* 🟢 **Best Value**: The absolute lowest price.
+* 🟡 **Highest Rated**: The offer from the store with the highest user score.
+* 🔵 **Fastest Delivery**: The product arriving earliest.
+
+### 4. Interactive Analytics & Admin Panel
+Accessible via the administrator account, the Admin Panel shows:
+* User registration directories.
+* Real-time metrics on searches, clicks, and affiliate earnings.
+* Configuration inputs to update affiliate tracking IDs.
+
+---
+
+## 🔑 Default Credentials
+
+For testing and reviewing the Admin features, log in using:
+* **Email**: `admin@pricevision.ai`
+* **Password**: `admin123`
+
+---
+
+## 💻 How to Run Locally
+
+### Option A: The 1-Click Launcher (Easiest)
+1. Navigate to the project root folder:
+   `C:\Users\pisin\.gemini\antigravity\scratch\pricevision-ai`
+2. **Double-click** the **`run_app.bat`** file.
+3. The script will automatically start the server and launch the app in your browser at **`http://localhost:8000/`**.
+
+### Option B: Terminal Command
+1. Open PowerShell or Terminal and navigate to the project directory.
+2. Activate the virtual environment:
+   ```bash
+   cd backend
+   .venv\Scripts\activate
+   cd ..
+   ```
+3. Run the root launcher script:
+   ```bash
+   python app.py
+   ```
+4. Open **`http://localhost:8000/`** in your browser.
+
+---
+
+## 🌐 Live Hosting on Render
+
+The project is hosted live at:
+🚀 **[https://pricevision-ai-1.onrender.com](https://pricevision-ai-1.onrender.com)**
+
+### Setup Configuration on Render:
+* **Service Type**: Web Service
+* **Language**: Python 3
+* **Root Directory**: `backend`
+* **Build Command**: `pip install -r requirements.txt`
+* **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+* **Environment Variable**: `PYTHON_VERSION = 3.11.9`

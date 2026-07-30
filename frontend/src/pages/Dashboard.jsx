@@ -8,6 +8,8 @@ export default function Dashboard({ onSearchComplete }) {
   const [urlInput, setUrlInput] = useState('');
   const [dragActive, setDragActive] = useState(false);
   const [error, setError] = useState('');
+  const [textQuery, setTextQuery] = useState('');
+  const [imageOverride, setImageOverride] = useState('');
 
   const loadingSteps = [
     "Initializing Vision AI engine...",
@@ -18,6 +20,47 @@ export default function Dashboard({ onSearchComplete }) {
     "Generating AI smart recommendation...",
     "Rendering comparison dashboard..."
   ];
+
+  const handleTextSearch = async (e) => {
+    if (e) e.preventDefault();
+    if (!textQuery.trim()) return;
+
+    setLoading(true);
+    setLoadingStep(4);
+    setError('');
+
+    const timer = setInterval(() => {
+      setLoadingStep(prev => {
+        if (prev < loadingSteps.length - 1) return prev + 1;
+        return prev;
+      });
+    }, 600);
+
+    const token = localStorage.getItem('pv_token');
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+
+    try {
+      const res = await fetch('http://localhost:8000/api/products/search/text', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ query: textQuery })
+      });
+
+      if (!res.ok) {
+        const errData = await res.json();
+        throw new Error(errData.detail || 'Search failed.');
+      }
+
+      const data = await res.json();
+      clearInterval(timer);
+      onSearchComplete(data);
+    } catch (err) {
+      clearInterval(timer);
+      setError(err.message || 'An error occurred during text search.');
+      setLoading(false);
+    }
+  };
 
   const runImageSearch = async (file) => {
     setLoading(true);
@@ -34,6 +77,9 @@ export default function Dashboard({ onSearchComplete }) {
 
     const formData = new FormData();
     formData.append('file', file);
+    if (imageOverride.trim()) {
+      formData.append('query', imageOverride);
+    }
 
     const token = localStorage.getItem('pv_token');
     const headers = {};
@@ -163,6 +209,26 @@ export default function Dashboard({ onSearchComplete }) {
               </p>
             </div>
 
+            {/* Direct Text Search Option */}
+            <form onSubmit={handleTextSearch} className="max-w-2xl mx-auto w-full bg-slate-950/80 border border-slate-800/80 rounded-2xl p-1.5 flex gap-2 shadow-lg shadow-black/40 backdrop-blur-md">
+              <div className="flex-1 flex items-center gap-3 px-3">
+                <Search className="text-slate-500 shrink-0" size={18} />
+                <input 
+                  type="text" 
+                  value={textQuery}
+                  onChange={e => setTextQuery(e.target.value)}
+                  placeholder="Or search product name directly (e.g. iPhone 15 Pro, Sony Headphones)..."
+                  className="w-full bg-transparent text-xs text-slate-200 outline-none placeholder-slate-650"
+                />
+              </div>
+              <button 
+                type="submit"
+                className="px-5 py-2.5 bg-violet-600 hover:bg-violet-500 rounded-xl text-xs font-bold text-white transition flex items-center gap-1.5 shrink-0"
+              >
+                <span>Search</span>
+              </button>
+            </form>
+
             {/* Split Search Panel */}
             <div className="grid md:grid-cols-2 gap-6 text-left">
               {/* Image Drag & Drop Card */}
@@ -171,7 +237,7 @@ export default function Dashboard({ onSearchComplete }) {
                 onDragOver={handleDrag} 
                 onDragLeave={handleDrag} 
                 onDrop={handleDrop}
-                className={`relative group rounded-3xl border p-8 flex flex-col justify-between items-center text-center cursor-pointer transition-all duration-300 min-h-[300px] ${
+                className={`relative group rounded-3xl border p-8 flex flex-col justify-between items-center text-center cursor-pointer transition-all duration-300 min-h-[320px] ${
                   dragActive 
                     ? 'border-violet-500 bg-violet-950/20 shadow-lg shadow-violet-500/10' 
                     : 'border-slate-800 bg-slate-900/40 hover:border-slate-700'
@@ -194,7 +260,19 @@ export default function Dashboard({ onSearchComplete }) {
                       Drag and drop your image here, or <span className="text-violet-400 font-semibold group-hover:underline">browse files</span>
                     </p>
                   </div>
-                  <span className="text-[10px] text-slate-500 font-medium tracking-wider uppercase mt-6">Supports JPG, PNG, WEBP</span>
+                  
+                  {/* Optional Override Query */}
+                  <div className="w-full mt-4" onClick={(e) => e.stopPropagation()}>
+                    <input 
+                      type="text" 
+                      value={imageOverride}
+                      onChange={e => setImageOverride(e.target.value)}
+                      placeholder="Optional: Type product name override..."
+                      className="w-full bg-slate-950 border border-slate-800 focus:border-violet-500 rounded-xl px-4 py-2.5 text-xs outline-none text-slate-200 transition text-center placeholder-slate-600"
+                    />
+                  </div>
+
+                  <span className="text-[10px] text-slate-500 font-medium tracking-wider uppercase mt-4">Supports JPG, PNG, WEBP</span>
                 </label>
               </div>
 
