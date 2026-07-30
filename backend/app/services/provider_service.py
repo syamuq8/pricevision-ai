@@ -149,9 +149,12 @@ class BaseProvider:
         # Stock
         in_stock = random.choice(["In Stock", "In Stock", "In Stock", "In Stock", "Out of Stock", "Only 2 left"])
         
-        # Check if direct URL is mapped for catalog items
+        # Check if direct URL is mapped for catalog items and is stable
         affiliate_url = None
-        if product_id and product_id in CATALOG_DIRECT_URLS:
+        # We only use direct links for Amazon since they are extremely stable.
+        # For other platforms like Flipkart, Myntra, Croma, etc. that frequently delist/re-key items,
+        # using the high-intent search query URLs is much safer to prevent E002/404 errors.
+        if product_id and product_id in CATALOG_DIRECT_URLS and self.name in ["Amazon"]:
             affiliate_url = CATALOG_DIRECT_URLS[product_id].get(self.name)
             
         if not affiliate_url:
