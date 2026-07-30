@@ -12,34 +12,37 @@ try:
     from sklearn.feature_extraction.text import TfidfVectorizer
     from sklearn.metrics.pairwise import cosine_similarity
     HAS_SKLEARN = True
-except ImportError:
+except Exception:
     HAS_SKLEARN = False
+
+model_instance = None
+def get_embedding_model():
+    global model_instance
+    if model_instance is None:
+        from sentence_transformers import SentenceTransformer
+        model_instance = SentenceTransformer('all-MiniLM-L6-v2')
+    return model_instance
 
 HAS_TRANSFORMERS = False
 try:
     from sentence_transformers import SentenceTransformer
-    # We load a small model only when needed to avoid blocking startup
-    model_instance = None
-    def get_embedding_model():
-        global model_instance
-        if model_instance is None:
-            model_instance = SentenceTransformer('all-MiniLM-L6-v2')
-        return model_instance
     HAS_TRANSFORMERS = True
-except ImportError:
+except Exception:
     pass
+
+ocr_reader_instance = None
+def get_ocr_reader():
+    global ocr_reader_instance
+    if ocr_reader_instance is None:
+        import easyocr
+        ocr_reader_instance = easyocr.Reader(['en'], gpu=False)
+    return ocr_reader_instance
+
 HAS_EASYOCR = False
 try:
     import easyocr
-    ocr_reader_instance = None
-    def get_ocr_reader():
-        global ocr_reader_instance
-        if ocr_reader_instance is None:
-            # Load English reader on CPU
-            ocr_reader_instance = easyocr.Reader(['en'], gpu=False)
-        return ocr_reader_instance
     HAS_EASYOCR = True
-except ImportError:
+except Exception:
     pass
 
 # Rich Mock Product Catalog containing items across categories
@@ -136,22 +139,72 @@ class AIService:
                 ocr_text = " ".join([res[1] for res in ocr_results])
                 print(f"EasyOCR Extracted: {ocr_text}")
                 
-                # Check for matches in extracted OCR text
+                # Check for matches in extracted OCR text using score-based matching
                 ocr_lower = ocr_text.lower()
+                best_product = None
+                highest_score = 0.0
+                
                 for product in PRODUCT_CATALOG:
-                    if any(k in ocr_lower for k in product["keywords"]):
-                        matched_product = product
-                        break
+                    score = 0.0
+                    
+                    # A. Brand match (weight = 10)
+                    brand_lower = product["brand"].lower()
+                    if re.search(r"\b" + re.escape(brand_lower) + r"\b", ocr_lower):
+                        score += 10.0
+                        
+                    # B. Model number match (weight = 15)
+                    model_lower = product["model_number"].lower()
+                    clean_ocr = re.sub(r'[^a-zA-Z0-9\s]', ' ', ocr_lower)
+                    clean_model = re.sub(r'[^a-zA-Z0-9]', '', model_lower).lower()
+                    if clean_model and clean_model in clean_ocr.replace(" ", ""):
+                        score += 15.0
+                        
+                    # C. Keywords overlap (weight = 3 per keyword)
+                    for k in product["keywords"]:
+                        if re.search(r"\b" + re.escape(k) + r"\b", ocr_lower):
+                            score += 3.0
+                            
+                    # D. Semantic TF-IDF Similarity of title (weight = 5)
+                    if HAS_SKLEARN:
+                        try:
+                            vectorizer = TfidfVectorizer()
+                            tfidf = vectorizer.fit_transform([product["title"].lower(), ocr_lower])
+                            sim = cosine_similarity(tfidf[0:1], tfidf[1:2])[0][0]
+                            score += sim * 5.0
+                        except Exception:
+                            pass
+                            
+                    if score > highest_score:
+                        highest_score = score
+                        best_product = product
+                        
+                if highest_score >= 3.0: # Require at least a keyword match or better
+                    matched_product = best_product
             except Exception as e:
                 print(f"EasyOCR parsing failed: {e}")
 
         # 2. Match using filename keywords (fallback)
         if not matched_product:
             target_name = (original_filename or os.path.basename(image_path)).lower()
+            best_product = None
+            highest_score = 0.0
             for product in PRODUCT_CATALOG:
-                if any(k in target_name for k in product["keywords"]):
-                    matched_product = product
-                    break
+                score = 0.0
+                # Brand match
+                if product["brand"].lower() in target_name:
+                    score += 10.0
+                # Model match
+                if product["model_number"].lower() in target_name:
+                    score += 15.0
+                # Keywords
+                for k in product["keywords"]:
+                    if k in target_name:
+                        score += 3.0
+                if score > highest_score:
+                    highest_score = score
+                    best_product = product
+            if highest_score >= 3.0:
+                matched_product = best_product
                 
         # 3. Try PIL Image color signature matching if no match
         if not matched_product:
