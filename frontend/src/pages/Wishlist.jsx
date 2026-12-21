@@ -104,7 +104,7 @@ export default function Wishlist() {
                 <img 
                   src={item.image_url || "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=200&fit=crop"} 
                   alt={item.title} 
-                  className="object-contain mix-blend-screen"
+                  className="object-contain w-full h-full rounded-lg"
                 />
               </div>
               <div className="flex-1 min-w-0 space-y-2">

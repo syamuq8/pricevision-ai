@@ -60,9 +60,13 @@ export default function History({ onReRunSearch }) {
           headers,
           body: JSON.stringify({ url: record.query_val })
         });
+      } else if (record.query_type === 'text' || !/\.(jpg|jpeg|png|webp|gif)$/i.test(record.query_val || '')) {
+        res = await fetch('/api/products/search/text', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ query: record.query_val })
+        });
       } else {
-        // Image demo fallback re-run
-        // Parse a generic keyword from filename
         const keyword = record.query_val.split('.')[0] || 'iphone';
         const mockFile = new File(["mock_data"], `${keyword}.jpg`, { type: "image/jpeg" });
         const formData = new FormData();
@@ -70,7 +74,7 @@ export default function History({ onReRunSearch }) {
         
         res = await fetch('/api/products/search/image', {
           method: 'POST',
-          headers: { 'Authorization': `Bearer ${token}` },
+          headers: token ? { 'Authorization': `Bearer ${token}` } : {},
           body: formData
         });
       }
@@ -123,7 +127,7 @@ export default function History({ onReRunSearch }) {
             >
               <div className="flex items-start gap-3 min-w-0">
                 <div className="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700/50 shrink-0 text-slate-400">
-                  {record.query_type === 'image' ? '🖼️' : '🔗'}
+                  {record.query_type === 'image' ? '🖼️' : record.query_type === 'url' ? '🔗' : '🔍'}
                 </div>
                 <div className="min-w-0">
                   <span className="text-[9px] font-extrabold uppercase text-slate-500 tracking-wider">

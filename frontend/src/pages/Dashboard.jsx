@@ -12,21 +12,20 @@ export default function Dashboard({ onSearchComplete }) {
   const [imageOverride, setImageOverride] = useState('');
 
   const loadingSteps = [
-    "Initializing Vision AI engine...",
-    "Scanning image boundaries...",
-    "Executing EasyOCR text analysis...",
-    "Extracting brand, model, and serials...",
-    "Querying 13 e-commerce providers...",
+    "Initializing ONNX Vision & ML engine...",
+    "Running MobileNetV3 CNN image analysis...",
+    "Extracting label text with RapidOCR ONNX...",
+    "Predicting category & price with Scikit-Learn...",
+    "Querying e-commerce providers...",
     "Generating AI smart recommendation...",
     "Rendering comparison dashboard..."
   ];
 
-  const handleTextSearch = async (e) => {
-    if (e) e.preventDefault();
-    if (!textQuery.trim()) return;
+  const runDirectQuery = async (searchText) => {
+    if (!searchText.trim()) return;
 
     setLoading(true);
-    setLoadingStep(4);
+    setLoadingStep(3);
     setError('');
 
     const timer = setInterval(() => {
@@ -44,11 +43,11 @@ export default function Dashboard({ onSearchComplete }) {
       const res = await fetch('/api/products/search/text', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ query: textQuery })
+        body: JSON.stringify({ query: searchText })
       });
 
       if (!res.ok) {
-        const errData = await res.json();
+        const errData = await res.json().catch(() => ({}));
         throw new Error(errData.detail || 'Search failed.');
       }
 
@@ -62,7 +61,17 @@ export default function Dashboard({ onSearchComplete }) {
     }
   };
 
+  const handleTextSearch = async (e) => {
+    if (e) e.preventDefault();
+    await runDirectQuery(textQuery);
+  };
+
   const runImageSearch = async (file) => {
+    if (file.size > 4.2 * 1024 * 1024) {
+      setError('Image exceeds the 4.2 MB upload limit. Please use a smaller image or type the product name.');
+      return;
+    }
+
     setLoading(true);
     setLoadingStep(0);
     setError('');
@@ -78,7 +87,7 @@ export default function Dashboard({ onSearchComplete }) {
     const formData = new FormData();
     formData.append('file', file);
     if (imageOverride.trim()) {
-      formData.append('query', imageOverride);
+      formData.append('query', imageOverride.trim());
     }
 
     const token = localStorage.getItem('pv_token');
@@ -92,14 +101,17 @@ export default function Dashboard({ onSearchComplete }) {
         body: formData
       });
 
-      if (!res.ok) throw new Error('Search failed. Please try again.');
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || 'Image search failed. Please try again.');
+      }
 
       const data = await res.json();
       clearInterval(timer);
       onSearchComplete(data);
     } catch (err) {
       clearInterval(timer);
-      setError(err.message || 'An error occurred during search.');
+      setError(err.message || 'An error occurred during image search.');
       setLoading(false);
     }
   };
@@ -167,7 +179,9 @@ export default function Dashboard({ onSearchComplete }) {
 
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {
-      runImageSearch(e.target.files[0]);
+      const selectedFile = e.target.files[0];
+      e.target.value = '';
+      runImageSearch(selectedFile);
     }
   };
 
@@ -196,7 +210,7 @@ export default function Dashboard({ onSearchComplete }) {
                 className="inline-flex items-center gap-2 bg-violet-500/10 border border-violet-500/20 text-violet-400 px-3.5 py-1.5 rounded-full text-xs font-semibold"
               >
                 <Sparkles size={14} />
-                Now Powered by Gemini Vision
+                Powered by ONNX Vision, RapidOCR &amp; ML Models
               </motion.div>
               <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight">
                 Compare Prices Using <br />
@@ -228,6 +242,12 @@ export default function Dashboard({ onSearchComplete }) {
                 <span>Search</span>
               </button>
             </form>
+
+            {error && (
+              <div className="max-w-2xl mx-auto p-3.5 rounded-xl bg-rose-950/30 border border-rose-500/40 text-xs text-rose-300 font-semibold">
+                {error}
+              </div>
+            )}
 
             {/* Split Search Panel */}
             <div className="grid md:grid-cols-2 gap-6 text-left">
@@ -262,11 +282,17 @@ export default function Dashboard({ onSearchComplete }) {
                   </div>
                   
                   {/* Optional Override Query */}
-                  <div className="w-full mt-4" onClick={(e) => e.stopPropagation()}>
+                  <div className="w-full mt-4" onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
                     <input 
                       type="text" 
                       value={imageOverride}
                       onChange={e => setImageOverride(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' && imageOverride.trim()) {
+                          e.preventDefault();
+                          runDirectQuery(imageOverride);
+                        }
+                      }}
                       placeholder="Optional: Type product name override..."
                       className="w-full bg-slate-950 border border-slate-800 focus:border-violet-500 rounded-xl px-4 py-2.5 text-xs outline-none text-slate-200 transition text-center placeholder-slate-600"
                     />
@@ -304,7 +330,6 @@ export default function Dashboard({ onSearchComplete }) {
                       <Search size={16} />
                     </button>
                   </div>
-                  {error && <p className="text-xs text-rose-500 font-medium">{error}</p>}
                 </form>
               </div>
             </div>

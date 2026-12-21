@@ -64,9 +64,10 @@ pricevision-ai/
 
 ## 🌟 Core Features
 
-### 1. Dual-Input Price Comparison
-* **Image Scan (Google Lens Style)**: Users upload product packaging photos. The backend runs an **EasyOCR** pipeline to extract texts (brand name, model, serial codes) and matches them to catalog entries.
-* **URL Slug Extractor**: Users paste product URL slugs. The system automatically parses the product name and queries search results immediately.
+### 1. Multi-Modal AI & ML Price Comparison
+* **Image Scan (ONNX Vision + RapidOCR)**: Users upload product photos. The backend runs a **MobileNetV3-Large ONNX CNN** to classify visual object categories and **RapidOCR ONNX** (`PP-OCRv6`) to extract brand/model text, fused via fuzzy matching (`RapidFuzz`).
+* **Smart Text & Unmatched Product ML Engine**: Combines word/character TF-IDF similarity with a **Scikit-Learn `LogisticRegression` Category Classifier** and **`Ridge` Log-Price Estimator** so both catalog and brand-new/unmatched products get accurate categories, specs, and realistic INR price bands without mismatching unrelated items.
+* **URL Metadata & Slug Extractor**: Parses URL slugs, query parameters, and OpenGraph/JSON-LD product tags cleanly.
 
 ### 2. Multi-Store Coverage (13 Platforms)
 Searches are dynamically executed across 13 leading e-commerce platforms in India:

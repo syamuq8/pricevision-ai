@@ -1,6 +1,7 @@
 import asyncio
 import random
 from typing import List, Dict, Any
+from urllib.parse import quote, quote_plus
 from app.config import settings
 
 # Supported websites config
@@ -158,8 +159,8 @@ class BaseProvider:
             affiliate_url = CATALOG_DIRECT_URLS[product_id].get(self.name)
             
         if not affiliate_url:
-            # Fallback pointing to search results pages
-            query_encoded = product_title.replace(' ', '+')
+            # Fallback pointing to properly URL-encoded search results pages
+            query_encoded = quote_plus(product_title)
             if self.name == "Amazon":
                 affiliate_url = f"https://www.amazon.in/s?k={query_encoded}&tag=pricevision_ai-21"
             elif self.name == "Flipkart":
@@ -175,7 +176,7 @@ class BaseProvider:
             elif self.name == "Tata Cliq":
                 affiliate_url = f"https://www.tatacliq.com/search/?text={query_encoded}"
             elif self.name == "Vijay Sales":
-                affiliate_url = f"https://www.vijaysales.com/search/{query_encoded}"
+                affiliate_url = f"https://www.vijaysales.com/search/{quote(product_title)}"
             elif self.name == "Snapdeal":
                 affiliate_url = f"https://www.snapdeal.com/search?keyword={query_encoded}"
             elif self.name == "Nykaa":
@@ -183,11 +184,11 @@ class BaseProvider:
             elif self.name == "FirstCry":
                 affiliate_url = f"https://www.firstcry.com/searchv2?q={query_encoded}"
             elif self.name == "JioMart":
-                affiliate_url = f"https://www.jiomart.com/search/{query_encoded.replace('+', '%20')}"
+                affiliate_url = f"https://www.jiomart.com/search/{quote(product_title)}"
             elif self.name == "Meesho":
                 affiliate_url = f"https://www.meesho.com/search?q={query_encoded}"
             else:
-                affiliate_url = f"https://www.google.com/search?q={self.name}+{query_encoded}"
+                affiliate_url = f"https://www.google.com/search?q={quote_plus(self.name + ' ' + product_title)}"
 
         return {
             "site_name": self.name,
@@ -224,16 +225,19 @@ class ProviderRegistry:
                 if name in ["JioMart", "Amazon", "Flipkart", "Snapdeal"]:
                     active.append(provider)
             elif "footwear" in cat_lower or "fashion" in cat_lower or "clothing" in cat_lower:
-                if name in ["Amazon", "Flipkart", "Myntra", "Ajio", "Meesho", "Snapdeal"]:
+                if name in ["Amazon", "Flipkart", "Myntra", "Ajio", "Meesho", "Snapdeal", "Tata Cliq"]:
                     active.append(provider)
-            elif "electronics" in cat_lower:
+            elif "audio" in cat_lower or "smartphone" in cat_lower or "laptop" in cat_lower or "wearable" in cat_lower or "tv" in cat_lower or "camera" in cat_lower or "gaming" in cat_lower or "electronics" in cat_lower:
                 if name in ["Amazon", "Flipkart", "Croma", "Reliance Digital", "Vijay Sales", "Tata Cliq", "Snapdeal", "JioMart"]:
                     active.append(provider)
-            elif "baby" in cat_lower:
-                if name in ["FirstCry", "Amazon", "Flipkart", "Meesho"]:
+            elif "home" in cat_lower or "kitchen" in cat_lower or "appliance" in cat_lower:
+                if name in ["Amazon", "Flipkart", "Croma", "Reliance Digital", "Tata Cliq", "JioMart", "Meesho"]:
+                    active.append(provider)
+            elif "baby" in cat_lower or "kids" in cat_lower:
+                if name in ["FirstCry", "Amazon", "Flipkart", "Meesho", "JioMart"]:
                     active.append(provider)
             elif "beauty" in cat_lower or "cosmetics" in cat_lower:
-                if name in ["Nykaa", "Myntra", "Amazon", "Flipkart"]:
+                if name in ["Nykaa", "Myntra", "Amazon", "Flipkart", "Tata Cliq", "Meesho"]:
                     active.append(provider)
             else:
                 # Fallback: include generic retailers

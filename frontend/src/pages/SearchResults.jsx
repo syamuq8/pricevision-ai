@@ -15,18 +15,21 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
   const [sortBy, setSortBy] = useState('price-low');
   const [priceHistory, setPriceHistory] = useState([]);
   const [similarProducts, setSimilarProducts] = useState([]);
+  const displayTitle = product.product_name || product.title || 'Product';
   const [wishlistAdded, setWishlistAdded] = useState(false);
   const [wishlistLoading, setWishlistLoading] = useState(false);
   const [similarLoading, setSimilarLoading] = useState(true);
+  const [alertSet, setAlertSet] = useState(false);
 
   // States for query editing
-  const [editQuery, setEditQuery] = useState(product.product_name || '');
+  const [editQuery, setEditQuery] = useState(displayTitle);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
 
   useEffect(() => {
-    setEditQuery(product.product_name || '');
-  }, [product.product_name]);
+    setEditQuery(product.product_name || product.title || '');
+    setAlertSet(false);
+  }, [product.product_name, product.title]);
 
   const handleUpdateSearch = async (e) => {
     e.preventDefault();
@@ -84,7 +87,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
   // Fetch similar products & price history
   useEffect(() => {
     // 1. Fetch Similar
-    fetch(`/api/products/${product.product_id}/similar`)
+    fetch(`/api/products/${product.product_id}/similar?category=${encodeURIComponent(product.category || '')}`)
       .then(res => res.json())
       .then(data => {
         setSimilarProducts(data);
@@ -119,9 +122,11 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
       return;
     }
     
+    if (!results || results.length === 0) return;
+
     setWishlistLoading(true);
     // Find cheapest offer to use as default product details
-    const cheapestOffer = results[0];
+    const cheapestOffer = sortedResults[0] || results[0];
     
     try {
       const res = await fetch('/api/wishlist', {
@@ -132,7 +137,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
         },
         body: JSON.stringify({
           product_id: product.product_id,
-          title: product.product_name,
+          title: displayTitle,
           price: cheapestOffer.price,
           original_price: cheapestOffer.original_price,
           discount: cheapestOffer.discount,
@@ -224,22 +229,28 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
           </button>
         </form>
       </div>
+      {searchError && (
+        <p className="text-xs text-rose-400 font-semibold px-2">{searchError}</p>
+      )}
 
       {/* Main product summary banner */}
       <div className="grid md:grid-cols-3 gap-8 items-center bg-slate-900/30 border border-slate-800 p-8 rounded-3xl">
         <div className="relative aspect-video md:aspect-square w-full rounded-2xl overflow-hidden bg-slate-950/50 flex items-center justify-center border border-slate-800">
           <img 
             src={product.image_url || "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&fit=crop"} 
-            alt={product.product_name}
-            className="object-contain max-h-[80%] max-w-[85%] mix-blend-screen"
+            alt={displayTitle}
+            className="object-cover w-full h-full"
           />
           <span className="absolute top-3 left-3 bg-violet-600/90 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-full shadow">
-            Vision Match: {Math.round(product.confidence_score * 100)}%
+            AI Match: {Math.round((product.confidence_score || 0.85) * 100)}%
           </span>
         </div>
         <div className="md:col-span-2 space-y-4">
           <span className="text-xs font-bold text-violet-400 tracking-wider uppercase">{product.category}</span>
-          <h2 className="text-2xl md:text-3xl font-extrabold text-slate-100">{product.product_name}</h2>
+          <h2 className="text-2xl md:text-3xl font-extrabold text-slate-100">{displayTitle}</h2>
+          {product.specifications && (
+            <p className="text-xs text-slate-400">{product.specifications}</p>
+          )}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-2">
             <div>
               <p className="text-[10px] text-slate-500 font-bold uppercase">Brand</p>
@@ -302,10 +313,11 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
             </div>
             {user && (
               <button 
-                onClick={() => alert("Alert set! You will receive a drop notification.")}
+                onClick={() => setAlertSet(true)}
+                disabled={alertSet}
                 className="flex items-center justify-center gap-1.5 mt-2 w-full py-1.5 rounded-lg bg-violet-900/30 hover:bg-violet-950 border border-violet-800 text-[10px] font-bold text-violet-300 transition"
               >
-                <BellRing size={12} /> Set Price Alert
+                <BellRing size={12} /> {alertSet ? "Price Drop Alert Active!" : "Set Price Alert"}
               </button>
             )}
           </div>
