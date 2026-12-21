@@ -78,6 +78,16 @@ async def _run_comparison_pipeline(
         base_price=base_price,
         product_id=catalog_id,
     )
+    live_names = [r["site_name"] for r in results if r.get("is_live")]
+    additional_stores = (
+        provider_registry.get_additional_store_links(
+            product_details["product_name"],
+            product_details["category"],
+            live_names,
+        )
+        if live_names
+        else []
+    )
 
     await _record_and_seed_history(product_id, results)
     ai_recommendations = AIService.generate_recommendations(results)
@@ -93,6 +103,7 @@ async def _run_comparison_pipeline(
     return {
         "product_details": product_details,
         "results": results,
+        "additional_stores": additional_stores,
         "recommendations": ai_recommendations,
     }
 

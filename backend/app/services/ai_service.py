@@ -218,7 +218,7 @@ class AIService:
                     confidence=max(0.88, ocr_matches[0][1]),
                 )
 
-        # 4. Run MobileNetV3-Large ONNX Vision CNN Classifier
+        # 4. Run Zero-Shot CLIP ViT-B-32 ONNX Vision Classifier
         vision_res = None
         if os.path.exists(image_path) and os.path.getsize(image_path) > 512:
             vision_res = vision_onnx.classify_image(image_path)
@@ -230,50 +230,61 @@ class AIService:
         if vision_res and vision_res.get("mapped_name"):
             v_name = vision_res["mapped_name"]
             v_cat = vision_res.get("mapped_category")
-            v_conf = float(vision_res.get("confidence", 0.78))
+            v_conf = float(vision_res.get("confidence", 0.85))
+            v_cid = vision_res.get("catalog_id")
 
-            # Build fused query when both brand/text and visual class exist
+            # Direct OCR brand + CLIP fusion when OCR detected a real brand
             if has_known_ocr_brand:
-                fused_query = f"{ocr_brand} {v_name}"
+                fused_query = v_name if ocr_brand.lower() in v_name.lower() else f"{ocr_brand} {v_name}"
                 fused_matches = text_ml.match_catalog(fused_query)
                 if fused_matches:
                     return _catalog_to_details(
                         fused_matches[0][0],
-                        ocr_text=ocr_text or f"Vision CNN: {v_name} | Brand: {ocr_brand}",
-                        confidence=max(0.86, fused_matches[0][1]),
+                        ocr_text=ocr_text or f"CLIP Vision: {v_name} | Brand: {ocr_brand}",
+                        confidence=max(0.88, fused_matches[0][1]),
                     )
                 return _build_dynamic_profile(
                     title=fused_query,
                     brand=ocr_brand,
                     category=v_cat,
-                    ocr_text=ocr_text or f"ONNX Vision + OCR Brand: {fused_query}",
+                    ocr_text=ocr_text or f"CLIP Vision + RapidOCR: {fused_query}",
                     confidence=v_conf,
-                    specs=f"Detected via MobileNetV3-Large ONNX Vision ({vision_res.get('raw_label')}) & RapidOCR",
-                    method_tag="ONNX MobileNetV3 + RapidOCR",
+                    specs=f"Detected via CLIP ViT-B-32 ONNX Vision ({v_name}) & RapidOCR ({ocr_brand})",
+                    method_tag="CLIP ViT-B-32 ONNX + RapidOCR",
                 )
 
-            # Check if Vision predicted category/name maps cleanly as an unmatched visual object
+            # High-confidence catalog match directly from CLIP Vision
+            if v_cid:
+                cat_prod = next((p for p in PRODUCT_CATALOG if p["id"] == v_cid), None)
+                if cat_prod:
+                    top_lbls = ", ".join(p["label"] for p in vision_res.get("top_predictions", [])[:3])
+                    return _catalog_to_details(
+                        cat_prod,
+                        ocr_text=ocr_text or f"CLIP ViT-B-32 Vision: {top_lbls}",
+                        confidence=v_conf,
+                    )
+
+            # Unmatched visual item with meaningful non-noise OCR words
             if clean_ocr and len(clean_ocr.split()) >= 2:
-                # If OCR extracted meaningful non-noise product words alongside Vision category
                 return _build_dynamic_profile(
                     title=f"{clean_ocr[:60].title()} ({v_name})",
                     category=v_cat,
                     ocr_text=ocr_text,
                     confidence=v_conf,
-                    specs=f"Visual class: {vision_res.get('raw_label')} | OCR: {clean_ocr}",
-                    method_tag="ONNX MobileNetV3 + RapidOCR",
+                    specs=f"CLIP Visual Class: {v_name} | OCR: {clean_ocr}",
+                    method_tag="CLIP ViT-B-32 ONNX + RapidOCR",
                 )
 
             # Pure visual photo without readable brand/model text
             top_labels = ", ".join(p["label"] for p in vision_res.get("top_predictions", [])[:3])
             return _build_dynamic_profile(
                 title=v_name,
-                brand="Popular Brand",
+                brand=text_ml.extract_brand(v_name) if text_ml.extract_brand(v_name) in KNOWN_BRANDS else "Popular Brand",
                 category=v_cat,
-                ocr_text=ocr_text or f"ONNX Vision Top Classes: {top_labels}",
+                ocr_text=ocr_text or f"CLIP ViT-B-32 Top Matches: {top_labels}",
                 confidence=v_conf,
-                specs=f"Classified visually using MobileNetV3-Large ONNX CNN ({top_labels})",
-                method_tag="ONNX MobileNetV3 Vision CNN",
+                specs=f"Zero-shot visual identification via CLIP ViT-B-32 ONNX ({top_labels})",
+                method_tag="CLIP ViT-B-32 ONNX Vision",
             )
 
         # If OCR extracted useful text even without Vision model

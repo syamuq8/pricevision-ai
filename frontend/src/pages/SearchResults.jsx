@@ -9,7 +9,7 @@ import { motion } from 'framer-motion';
 
 export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
   const { user, token } = useContext(AuthContext);
-  const { product_details: product, results, recommendations } = searchData;
+  const { product_details: product, results = [], additional_stores = [], recommendations } = searchData;
   
   const [sortedResults, setSortedResults] = useState(results);
   const [sortBy, setSortBy] = useState('price-low');
@@ -31,9 +31,14 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
     setAlertSet(false);
   }, [product.product_name, product.title]);
 
-  const handleUpdateSearch = async (e) => {
-    e.preventDefault();
-    if (!editQuery.trim()) return;
+  const bestDirectUrl = sortedResults[0]?.url || results[0]?.url || '';
+  const openProductPage = (url) => {
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+  };
+  const findStoreUrl = (siteName) => results.find(r => r.site_name === siteName)?.url;
+
+  const executeTextSearch = async (queryText) => {
+    if (!queryText?.trim()) return;
     
     setSearching(true);
     setSearchError('');
@@ -45,7 +50,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
       const res = await fetch('/api/products/search/text', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ query: editQuery })
+        body: JSON.stringify({ query: queryText.trim() })
       });
       
       if (!res.ok) throw new Error('Search update failed');
@@ -59,6 +64,17 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
     } finally {
       setSearching(false);
     }
+  };
+
+  const handleUpdateSearch = async (e) => {
+    e.preventDefault();
+    await executeTextSearch(editQuery);
+  };
+
+  const runSimilarSearch = async (title) => {
+    setEditQuery(title);
+    await executeTextSearch(title);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Sorting Handler
@@ -235,19 +251,55 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
 
       {/* Main product summary banner */}
       <div className="grid md:grid-cols-3 gap-8 items-center bg-slate-900/30 border border-slate-800 p-8 rounded-3xl">
-        <div className="relative aspect-video md:aspect-square w-full rounded-2xl overflow-hidden bg-slate-950/50 flex items-center justify-center border border-slate-800">
+        <a
+          href={bestDirectUrl || '#'}
+          target={bestDirectUrl ? '_blank' : undefined}
+          rel={bestDirectUrl ? 'noreferrer' : undefined}
+          onClick={(e) => { if (!bestDirectUrl) e.preventDefault(); }}
+          title={bestDirectUrl ? `Open ${displayTitle} on ${sortedResults[0]?.site_name || 'store'}` : displayTitle}
+          className="group relative aspect-video md:aspect-square w-full rounded-2xl overflow-hidden bg-slate-950/50 flex items-center justify-center border border-slate-800 hover:border-violet-500/60 transition block"
+        >
           <img 
             src={product.image_url || "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&fit=crop"} 
             alt={displayTitle}
-            className="object-cover w-full h-full"
+            className="object-cover w-full h-full group-hover:scale-105 transition duration-300"
           />
           <span className="absolute top-3 left-3 bg-violet-600/90 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-full shadow">
             AI Match: {Math.round((product.confidence_score || 0.85) * 100)}%
           </span>
-        </div>
+          {bestDirectUrl && (
+            <span className="absolute bottom-3 right-3 bg-slate-950/85 border border-violet-500/40 text-violet-200 text-[10px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1 shadow">
+              Open Product <ExternalLink size={10} />
+            </span>
+          )}
+        </a>
         <div className="md:col-span-2 space-y-4">
-          <span className="text-xs font-bold text-violet-400 tracking-wider uppercase">{product.category}</span>
-          <h2 className="text-2xl md:text-3xl font-extrabold text-slate-100">{displayTitle}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-violet-400 tracking-wider uppercase">{product.category}</span>
+            {bestDirectUrl && (
+              <a
+                href={bestDirectUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 hover:text-emerald-200 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 rounded-full transition"
+              >
+                Best Offer on {sortedResults[0]?.site_name} <ExternalLink size={12} />
+              </a>
+            )}
+          </div>
+          {bestDirectUrl ? (
+            <a
+              href={bestDirectUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="group inline-flex items-center gap-2 text-2xl md:text-3xl font-extrabold text-slate-100 hover:text-violet-300 transition"
+            >
+              <span>{displayTitle}</span>
+              <ExternalLink size={20} className="opacity-60 group-hover:opacity-100 shrink-0" />
+            </a>
+          ) : (
+            <h2 className="text-2xl md:text-3xl font-extrabold text-slate-100">{displayTitle}</h2>
+          )}
           {product.specifications && (
             <p className="text-xs text-slate-400">{product.specifications}</p>
           )}
@@ -285,21 +337,30 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
           PriceVision AI Smart Recommendation
         </h3>
         <div className="grid md:grid-cols-4 gap-4">
-          <div className="p-5 rounded-2xl bg-emerald-950/10 border border-emerald-900/20 space-y-2">
+          <div
+            onClick={() => openProductPage(findStoreUrl(recommendations.best_value?.site_name))}
+            className={`p-5 rounded-2xl bg-emerald-950/10 border border-emerald-900/20 space-y-2 ${findStoreUrl(recommendations.best_value?.site_name) ? 'cursor-pointer hover:border-emerald-500/50 transition' : ''}`}
+          >
             <span className="text-[10px] font-bold text-emerald-400 tracking-wider uppercase flex items-center gap-1">
               <TrendingDown size={12} /> Best Value
             </span>
             <p className="text-xl font-extrabold text-slate-100">₹{recommendations.best_value?.price.toLocaleString('en-IN')}</p>
             <p className="text-xs text-slate-400">{recommendations.best_value?.site_name}: {recommendations.best_value?.reason}</p>
           </div>
-          <div className="p-5 rounded-2xl bg-amber-950/10 border border-amber-900/20 space-y-2">
+          <div
+            onClick={() => openProductPage(findStoreUrl(recommendations.highest_rated?.site_name))}
+            className={`p-5 rounded-2xl bg-amber-950/10 border border-amber-900/20 space-y-2 ${findStoreUrl(recommendations.highest_rated?.site_name) ? 'cursor-pointer hover:border-amber-500/50 transition' : ''}`}
+          >
             <span className="text-[10px] font-bold text-amber-400 tracking-wider uppercase flex items-center gap-1">
               <Star size={12} className="fill-amber-400" /> Highest Rated
             </span>
             <p className="text-xl font-extrabold text-slate-100">{recommendations.highest_rated?.rating}★</p>
             <p className="text-xs text-slate-400">{recommendations.highest_rated?.site_name} Offer: {recommendations.highest_rated?.reason}</p>
           </div>
-          <div className="p-5 rounded-2xl bg-blue-950/10 border border-blue-900/20 space-y-2">
+          <div
+            onClick={() => openProductPage(findStoreUrl(recommendations.fastest_delivery?.site_name))}
+            className={`p-5 rounded-2xl bg-blue-950/10 border border-blue-900/20 space-y-2 ${findStoreUrl(recommendations.fastest_delivery?.site_name) ? 'cursor-pointer hover:border-blue-500/50 transition' : ''}`}
+          >
             <span className="text-[10px] font-bold text-blue-400 tracking-wider uppercase flex items-center gap-1">
               <Zap size={12} /> Fastest Delivery
             </span>
@@ -359,10 +420,19 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
             return (
               <motion.div 
                 key={item.site_name}
+                role="link"
+                tabIndex={0}
+                onClick={() => openProductPage(item.url)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openProductPage(item.url);
+                  }
+                }}
                 initial={{ opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: idx * 0.05 }}
-                className="glass-card rounded-2xl p-5 flex flex-col justify-between min-h-[290px] relative overflow-hidden"
+                className="glass-card rounded-2xl p-5 flex flex-col justify-between min-h-[290px] relative overflow-hidden cursor-pointer hover:border-violet-500/60 transition"
               >
                 {/* Highlight Tag */}
                 {badge && (
@@ -382,12 +452,23 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                     </div>
                     <div>
                       <h4 className="font-bold text-slate-200 text-sm">{item.site_name}</h4>
-                      <p className="text-[10px] text-slate-500 font-medium">Verified Seller</p>
+                      <span className={`inline-flex items-center gap-1 text-[10px] font-semibold ${item.is_live ? 'text-emerald-400' : 'text-slate-500'}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${item.is_live ? 'bg-emerald-400' : 'bg-slate-500'}`}></span>
+                        {item.is_live ? 'Live Direct Link' : 'Estimated Rate'}
+                      </span>
                     </div>
                   </div>
 
                   <div>
-                    <h5 className="font-semibold text-slate-300 text-xs line-clamp-2">{item.title}</h5>
+                    <a
+                      href={item.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="font-semibold text-slate-300 hover:text-violet-300 text-xs line-clamp-2 transition"
+                    >
+                      {item.title}
+                    </a>
                   </div>
                 </div>
 
@@ -423,7 +504,8 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                   <a 
                     href={item.url} 
                     target="_blank" 
-                    rel="noreferrer" 
+                    rel="noreferrer"
+                    onClick={(e) => e.stopPropagation()}
                     className="flex items-center justify-center gap-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700/80 text-[10px] font-bold text-slate-200 border border-slate-700/50 transition"
                   >
                     <span>View Product</span>
@@ -432,7 +514,8 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                   <a 
                     href={item.url} 
                     target="_blank" 
-                    rel="noreferrer" 
+                    rel="noreferrer"
+                    onClick={(e) => e.stopPropagation()}
                     className="flex items-center justify-center gap-1 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-[10px] font-extrabold text-white transition shadow shadow-violet-500/10"
                   >
                     <span>Buy Now</span>
@@ -443,6 +526,34 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
             );
           })}
         </div>
+
+        {/* Direct Links to Additional Retailers Without Live API/Price Scraping */}
+        {additional_stores.length > 0 && (
+          <div className="p-4 rounded-2xl bg-slate-900/30 border border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-400">
+              <Info size={14} className="text-violet-400 shrink-0" />
+              <span>Also Check Directly On Retailers</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {additional_stores.map((store) => (
+                <a
+                  key={store.site_name}
+                  href={store.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-violet-500/40 text-xs font-semibold text-slate-200 transition"
+                >
+                  <span
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: store.logo_color || '#8b5cf6' }}
+                  />
+                  <span>{store.site_name}</span>
+                  <ExternalLink size={10} className="text-slate-400" />
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Comparison Table Section */}
@@ -462,7 +573,11 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
             </thead>
             <tbody>
               {sortedResults.map((item) => (
-                <tr key={item.site_name} className="border-b border-slate-850 hover:bg-slate-900/30 transition-all">
+                <tr
+                  key={item.site_name}
+                  onClick={() => openProductPage(item.url)}
+                  className="border-b border-slate-850 hover:bg-slate-900/30 transition-all cursor-pointer"
+                >
                   <td className="p-4 font-bold text-slate-200 flex items-center gap-2">
                     <div 
                       className="h-5 w-5 rounded flex items-center justify-center text-[10px] font-black"
@@ -484,7 +599,8 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                     <a 
                       href={item.url} 
                       target="_blank" 
-                      rel="noreferrer" 
+                      rel="noreferrer"
+                      onClick={(e) => e.stopPropagation()}
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-violet-600/90 hover:bg-violet-600 text-xs font-bold text-white transition shadow shadow-violet-500/5"
                     >
                       Buy Now
@@ -561,18 +677,27 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
             {similarProducts.map(item => (
               <div 
                 key={item.id}
-                className="p-5 rounded-2xl bg-slate-900/20 border border-slate-800 flex flex-col justify-between min-h-[220px]"
+                role="button"
+                tabIndex={0}
+                onClick={() => runSimilarSearch(item.title)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    runSimilarSearch(item.title);
+                  }
+                }}
+                className="p-5 rounded-2xl bg-slate-900/20 border border-slate-800 hover:border-violet-500/60 hover:bg-slate-900/40 cursor-pointer flex flex-col justify-between min-h-[220px] transition group"
               >
                 <div>
                   <span className="text-[9px] font-bold text-violet-400 uppercase tracking-widest bg-violet-500/10 px-2 py-0.5 rounded border border-violet-500/25">
                     {Math.round(item.match_score * 100)}% AI Match
                   </span>
-                  <h4 className="font-bold text-sm text-slate-200 mt-3 line-clamp-2">{item.title}</h4>
+                  <h4 className="font-bold text-sm text-slate-200 group-hover:text-violet-300 mt-3 line-clamp-2 transition">{item.title}</h4>
                   <p className="text-xs text-slate-400 font-semibold mt-1">₹{item.price.toLocaleString()}</p>
                 </div>
                 <div className="mt-4 pt-3 border-t border-slate-800/80 flex justify-between items-center text-[10px] text-slate-500">
-                  <span>Category: {item.category}</span>
-                  <span className="text-slate-300 font-medium">{item.brand}</span>
+                  <span>{item.brand} • {item.category}</span>
+                  <span className="text-violet-400 font-bold group-hover:underline">Compare Live →</span>
                 </div>
               </div>
             ))}

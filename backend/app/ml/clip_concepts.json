@@ -1,0 +1,362 @@
+[
+  {
+    "name": "Apple iPhone 15 Pro",
+    "category": "Electronics - Smartphones",
+    "catalog_id": "prod_iphone15"
+  },
+  {
+    "name": "Apple iPhone 16",
+    "category": "Electronics - Smartphones",
+    "catalog_id": "prod_iphone16"
+  },
+  {
+    "name": "Nothing Phone 5G Smartphone",
+    "category": "Electronics - Smartphones",
+    "catalog_id": null
+  },
+  {
+    "name": "Samsung Galaxy S24 Ultra 5G",
+    "category": "Electronics - Smartphones",
+    "catalog_id": "prod_samsung_s24"
+  },
+  {
+    "name": "OnePlus 12 5G Smartphone",
+    "category": "Electronics - Smartphones",
+    "catalog_id": "prod_oneplus_12"
+  },
+  {
+    "name": "Google Pixel 9 5G Smartphone",
+    "category": "Electronics - Smartphones",
+    "catalog_id": "prod_pixel_9"
+  },
+  {
+    "name": "Android 5G Smartphone",
+    "category": "Electronics - Smartphones",
+    "catalog_id": null
+  },
+  {
+    "name": "Redmi Note 5G Smartphone",
+    "category": "Electronics - Smartphones",
+    "catalog_id": null
+  },
+  {
+    "name": "Apple MacBook Air M3 Laptop",
+    "category": "Electronics - Laptops",
+    "catalog_id": "prod_macbook_m3"
+  },
+  {
+    "name": "Dell XPS 13 Laptop",
+    "category": "Electronics - Laptops",
+    "catalog_id": "prod_dell_xps13"
+  },
+  {
+    "name": "HP Pavilion 15 Laptop",
+    "category": "Electronics - Laptops",
+    "catalog_id": "prod_hp_pavilion15"
+  },
+  {
+    "name": "ASUS ROG Gaming Laptop",
+    "category": "Electronics - Laptops",
+    "catalog_id": null
+  },
+  {
+    "name": "Apple iPad Air Tablet",
+    "category": "Electronics - Laptops",
+    "catalog_id": null
+  },
+  {
+    "name": "Laptop Computer",
+    "category": "Electronics - Laptops",
+    "catalog_id": null
+  },
+  {
+    "name": "Sony WH-1000XM5 Wireless Headphones",
+    "category": "Electronics - Audio",
+    "catalog_id": "prod_sony_wh1000xm5"
+  },
+  {
+    "name": "Wireless Noise Cancelling Headphones",
+    "category": "Electronics - Audio",
+    "catalog_id": null
+  },
+  {
+    "name": "Apple AirPods Pro (2nd Generation)",
+    "category": "Electronics - Audio",
+    "catalog_id": "prod_airpods_pro2"
+  },
+  {
+    "name": "boAt Airdopes Wireless Earbuds",
+    "category": "Electronics - Audio",
+    "catalog_id": "prod_boat_airdopes"
+  },
+  {
+    "name": "JBL Flip 6 Bluetooth Speaker",
+    "category": "Electronics - Audio",
+    "catalog_id": "prod_jbl_flip6"
+  },
+  {
+    "name": "Bluetooth Wireless Speaker",
+    "category": "Electronics - Audio",
+    "catalog_id": null
+  },
+  {
+    "name": "Apple Watch Series 10 Smartwatch",
+    "category": "Electronics - Wearables",
+    "catalog_id": "prod_apple_watch_s10"
+  },
+  {
+    "name": "Samsung Galaxy Watch 7",
+    "category": "Electronics - Wearables",
+    "catalog_id": "prod_samsung_watch7"
+  },
+  {
+    "name": "Casio G-Shock Watch",
+    "category": "Electronics - Wearables",
+    "catalog_id": "prod_casio_gshock"
+  },
+  {
+    "name": "Smartwatch Fitness Tracker",
+    "category": "Electronics - Wearables",
+    "catalog_id": null
+  },
+  {
+    "name": "Analog Wrist Watch",
+    "category": "Electronics - Wearables",
+    "catalog_id": null
+  },
+  {
+    "name": "Canon EOS R50 Mirrorless Camera",
+    "category": "Electronics - Cameras & Gaming",
+    "catalog_id": "prod_canon_r50"
+  },
+  {
+    "name": "Mirrorless Digital Camera",
+    "category": "Electronics - Cameras & Gaming",
+    "catalog_id": null
+  },
+  {
+    "name": "GoPro Hero Action Camera",
+    "category": "Electronics - Cameras & Gaming",
+    "catalog_id": null
+  },
+  {
+    "name": "Sony PlayStation 5 Slim Console",
+    "category": "Electronics - Cameras & Gaming",
+    "catalog_id": "prod_ps5_slim"
+  },
+  {
+    "name": "Wireless Gaming Controller",
+    "category": "Electronics - Cameras & Gaming",
+    "catalog_id": null
+  },
+  {
+    "name": "Nintendo Switch OLED Console",
+    "category": "Electronics - Cameras & Gaming",
+    "catalog_id": null
+  },
+  {
+    "name": "Logitech MX Master 3S Wireless Mouse",
+    "category": "Electronics - Cameras & Gaming",
+    "catalog_id": "prod_logitech_mx3s"
+  },
+  {
+    "name": "Mechanical Wireless Keyboard",
+    "category": "Electronics - Cameras & Gaming",
+    "catalog_id": null
+  },
+  {
+    "name": "Gaming Monitor Display",
+    "category": "Electronics - Cameras & Gaming",
+    "catalog_id": null
+  },
+  {
+    "name": "LG 55-inch 4K Smart OLED TV",
+    "category": "Electronics - TV & Appliances",
+    "catalog_id": "prod_lg_c4_tv"
+  },
+  {
+    "name": "4K UHD Smart LED TV",
+    "category": "Electronics - TV & Appliances",
+    "catalog_id": null
+  },
+  {
+    "name": "Double Door Refrigerator",
+    "category": "Electronics - TV & Appliances",
+    "catalog_id": null
+  },
+  {
+    "name": "Front Load Washing Machine",
+    "category": "Electronics - TV & Appliances",
+    "catalog_id": null
+  },
+  {
+    "name": "Convection Microwave Oven",
+    "category": "Electronics - TV & Appliances",
+    "catalog_id": null
+  },
+  {
+    "name": "Inverter Split AC",
+    "category": "Electronics - TV & Appliances",
+    "catalog_id": null
+  },
+  {
+    "name": "Philips Digital Air Fryer",
+    "category": "Home & Kitchen",
+    "catalog_id": "prod_philips_airfryer"
+  },
+  {
+    "name": "Dyson V15 Cordless Vacuum Cleaner",
+    "category": "Home & Kitchen",
+    "catalog_id": "prod_dyson_v15"
+  },
+  {
+    "name": "Espresso Coffee Maker Machine",
+    "category": "Home & Kitchen",
+    "catalog_id": null
+  },
+  {
+    "name": "Electric Kettle",
+    "category": "Home & Kitchen",
+    "catalog_id": null
+  },
+  {
+    "name": "Mixer Grinder",
+    "category": "Home & Kitchen",
+    "catalog_id": null
+  },
+  {
+    "name": "Thermosteel Water Bottle",
+    "category": "Home & Kitchen",
+    "catalog_id": null
+  },
+  {
+    "name": "Steam Iron",
+    "category": "Home & Kitchen",
+    "catalog_id": null
+  },
+  {
+    "name": "Adidas Ultraboost Running Shoes",
+    "category": "Footwear",
+    "catalog_id": "prod_adidas_ultraboost"
+  },
+  {
+    "name": "Nike Air Sneakers Running Shoes",
+    "category": "Footwear",
+    "catalog_id": "prod_nike_pegasus41"
+  },
+  {
+    "name": "Men Running Shoes Sneakers",
+    "category": "Footwear",
+    "catalog_id": null
+  },
+  {
+    "name": "Casual Leather Shoes Boots",
+    "category": "Footwear",
+    "catalog_id": null
+  },
+  {
+    "name": "Casual Sandals Clogs",
+    "category": "Footwear",
+    "catalog_id": null
+  },
+  {
+    "name": "Ray-Ban Classic Aviator Sunglasses",
+    "category": "Fashion",
+    "catalog_id": "prod_rayban_aviator"
+  },
+  {
+    "name": "American Tourister Laptop Backpack",
+    "category": "Fashion",
+    "catalog_id": "prod_american_tourister"
+  },
+  {
+    "name": "Women Leather Handbag",
+    "category": "Fashion",
+    "catalog_id": null
+  },
+  {
+    "name": "Leather Wallet",
+    "category": "Fashion",
+    "catalog_id": null
+  },
+  {
+    "name": "Men Cotton Hoodie T-Shirt",
+    "category": "Fashion",
+    "catalog_id": null
+  },
+  {
+    "name": "Denim Jeans",
+    "category": "Fashion",
+    "catalog_id": null
+  },
+  {
+    "name": "Casual Jacket Shirt",
+    "category": "Fashion",
+    "catalog_id": null
+  },
+  {
+    "name": "Minimalist Vitamin C Face Serum",
+    "category": "Beauty & Cosmetics",
+    "catalog_id": "prod_minimalist_vitc"
+  },
+  {
+    "name": "Eau de Parfum Perfume",
+    "category": "Beauty & Cosmetics",
+    "catalog_id": null
+  },
+  {
+    "name": "Gentle Skin Cleanser Face Wash",
+    "category": "Beauty & Cosmetics",
+    "catalog_id": null
+  },
+  {
+    "name": "Philips Beard Trimmer",
+    "category": "Beauty & Cosmetics",
+    "catalog_id": null
+  },
+  {
+    "name": "Matte Lipstick Foundation",
+    "category": "Beauty & Cosmetics",
+    "catalog_id": null
+  },
+  {
+    "name": "Nescafe Gold Instant Coffee Jar",
+    "category": "Groceries",
+    "catalog_id": "prod_nescafe_gold"
+  },
+  {
+    "name": "Optimum Nutrition Whey Protein",
+    "category": "Groceries",
+    "catalog_id": "prod_on_whey"
+  },
+  {
+    "name": "Instant Coffee Powder",
+    "category": "Groceries",
+    "catalog_id": null
+  },
+  {
+    "name": "Tata Tea Gold",
+    "category": "Groceries",
+    "catalog_id": null
+  },
+  {
+    "name": "Nutella Chocolate Spread",
+    "category": "Groceries",
+    "catalog_id": null
+  },
+  {
+    "name": "Pampers Active Baby Pants Diapers",
+    "category": "Baby & Kids",
+    "catalog_id": "prod_pampers_pants"
+  },
+  {
+    "name": "Chicco Baby Stroller",
+    "category": "Baby & Kids",
+    "catalog_id": null
+  },
+  {
+    "name": "Lego Classic Brick Box",
+    "category": "Baby & Kids",
+    "catalog_id": null
+  }
+]

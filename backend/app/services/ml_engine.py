@@ -102,7 +102,13 @@ def _normalize_text(text: str) -> str:
 
 def _extract_model_numbers(text: str) -> set:
     """Extract version/model tokens such as 13, 15, s23, s24, 1000xm5, m3, ps5."""
-    raw_tokens = re.findall(r"[a-z0-9]+", text.lower())
+    cleaned = re.sub(r"\b\d+\.\d+\b", " ", (text or "").lower())
+    cleaned = re.sub(
+        r"\b\d+\s*(?:cm|mm|inch|inches|mah|hz|mp|fps|hrs|hr|gb|tb|mb|kg|gm|g|ml|watts?|w)\b",
+        " ",
+        cleaned,
+    )
+    raw_tokens = re.findall(r"[a-z0-9]+", cleaned)
     ignored = {
         "5g", "4g", "4k", "2k", "3d", "128gb", "256gb", "512gb", "1tb", "2tb",
         "4gb", "6gb", "8gb", "12gb", "16gb", "32gb", "64gb", "100g", "200g",
@@ -394,11 +400,12 @@ class TextMLModels:
 
 
 class VisionONNXEngine:
-    """MobileNetV3-Large ONNX Vision Classifier & Visual Embedding Engine."""
+    """Zero-Shot CLIP ViT-B-32 ONNX Vision Classifier & Visual Embedding Engine."""
 
     def __init__(self) -> None:
         self.session: Optional[Any] = None
-        self.labels: List[str] = []
+        self.concept_embeddings: Optional[np.ndarray] = None
+        self.concepts: List[Dict[str, Any]] = []
         self._load_attempted = False
 
     def _ensure_loaded(self) -> bool:
@@ -406,81 +413,101 @@ class VisionONNXEngine:
             return self.session is not None
         self._load_attempted = True
 
-        model_path = os.path.join(_ML_DIR, "mobilenet_v3_large.onnx")
-        labels_path = os.path.join(_ML_DIR, "imagenet_labels.json")
-        if not HAS_ORT or not os.path.exists(model_path) or not os.path.exists(labels_path):
+        model_path = os.path.join(_ML_DIR, "clip_vision_int8.onnx")
+        npz_path = os.path.join(_ML_DIR, "clip_concepts.npz")
+        meta_path = os.path.join(_ML_DIR, "clip_concepts.json")
+        if not HAS_ORT or not os.path.exists(model_path) or not os.path.exists(npz_path) or not os.path.exists(meta_path):
             return False
 
         try:
-            with open(labels_path, "r", encoding="utf-8") as f:
-                self.labels = json.load(f)
+            with open(meta_path, "r", encoding="utf-8") as f:
+                self.concepts = json.load(f)
+            data = np.load(npz_path)
+            self.concept_embeddings = data["embeddings"].astype(np.float32)
             self.session = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
             return True
         except Exception as e:
-            print(f"VisionONNXEngine load failed: {e}")
+            print(f"VisionONNXEngine CLIP load failed: {e}")
             self.session = None
             return False
 
+    @staticmethod
+    def _preprocess_clip(pil_img: Image.Image) -> np.ndarray:
+        arr = np.asarray(pil_img, dtype=np.float32) / 255.0
+        mean = np.array([0.48145466, 0.4578275, 0.40821073], dtype=np.float32)
+        std = np.array([0.26862954, 0.26130258, 0.27577711], dtype=np.float32)
+        return np.transpose((arr - mean) / std, (2, 0, 1))
+
     def classify_image(self, image_path: str) -> Optional[Dict[str, Any]]:
-        """Run MobileNetV3-Large inference on an image and map to e-commerce domain."""
+        """Run CLIP ViT-B-32 ONNX zero-shot inference and match against commercial concepts."""
         if not self._ensure_loaded():
             return None
 
         try:
             with Image.open(image_path) as img:
                 rgb = img.convert("RGB")
-                padded = ImageOps.pad(rgb, (224, 224), color=(245, 245, 245))
-                arr = np.asarray(padded, dtype=np.float32) / 255.0
-                mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
-                std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
-                tensor = np.transpose((arr - mean) / std, (2, 0, 1))[None, ...]
+                view_pad = ImageOps.pad(rgb, (224, 224), color=(248, 248, 248))
+                view_fit = rgb.resize((224, 224))
+                batch = np.stack(
+                    [self._preprocess_clip(view_pad), self._preprocess_clip(view_fit)],
+                    axis=0,
+                )
 
-            logits, embedding = self.session.run(None, {"input": tensor})
-            probs = np.exp(logits[0] - np.max(logits[0]))
-            probs /= probs.sum()
+            v_embs = self.session.run(None, {"pixel_values": batch})[0]
+            v_embs = v_embs / np.linalg.norm(v_embs, axis=-1, keepdims=True)
+            avg_emb = np.mean(v_embs, axis=0)
+            avg_emb = avg_emb / np.linalg.norm(avg_emb)
 
-            top_indices = np.argsort(-probs)[:10]
+            sims = (self.concept_embeddings @ avg_emb).astype(np.float32)
+            # Softmax with CLIP temperature scale for confidence scoring
+            scaled = np.exp((sims - np.max(sims)) * 28.0)
+            probs = scaled / np.sum(scaled)
+
+            top_indices = np.argsort(-sims)[:6]
             top_predictions = [
-                {"label": self.labels[int(i)], "score": float(probs[int(i)])}
+                {
+                    "label": self.concepts[int(i)]["name"],
+                    "category": self.concepts[int(i)]["category"],
+                    "catalog_id": self.concepts[int(i)].get("catalog_id"),
+                    "sim": float(sims[int(i)]),
+                    "prob": float(probs[int(i)]),
+                }
                 for i in top_indices
             ]
 
-            # Aggregate probabilities by shopping product_type across top-10 classes
-            type_scores: Dict[str, float] = {}
-            best_mapped = None
-            best_mapped_score = 0.0
-            for pred in top_predictions:
-                lbl = pred["label"]
-                sc = pred["score"]
-                if lbl in IMAGENET_PRODUCT_MAP:
-                    friendly_name, cat, ptype = IMAGENET_PRODUCT_MAP[lbl]
-                    type_scores[ptype] = type_scores.get(ptype, 0.0) + sc
-                    if sc > best_mapped_score:
-                        best_mapped_score = sc
-                        best_mapped = (friendly_name, cat, ptype, lbl)
+            best = top_predictions[0]
+            second = top_predictions[1] if len(top_predictions) > 1 else None
 
-            # Smartphone cluster boost (back-camera slabs often split prob across iPod/cellular telephone/hand-held computer/remote)
-            phone_prob = type_scores.get("smartphone", 0.0)
-            if phone_prob >= 0.08:
-                best_mapped = ("Smartphone", "Electronics - Smartphones", "smartphone", "cellular telephone")
-                best_mapped_score = max(best_mapped_score, phone_prob)
+            # If two specific branded items of the same category tie closely (within 0.012 sim),
+            # prefer any unbranded generic concept in top-3 so we don't over-commit to the wrong brand.
+            chosen = best
+            if (
+                second
+                and best.get("catalog_id")
+                and second.get("catalog_id")
+                and best["category"] == second["category"]
+                and (best["sim"] - second["sim"]) < 0.012
+            ):
+                generic_alt = next(
+                    (p for p in top_predictions[:4] if not p.get("catalog_id") and p["category"] == best["category"]),
+                    None,
+                )
+                if generic_alt:
+                    chosen = generic_alt
 
-            if not best_mapped and top_predictions and top_predictions[0]["score"] >= 0.15:
-                raw_label = top_predictions[0]["label"].replace("_", " ").title()
-                best_mapped = (raw_label, None, None, top_predictions[0]["label"])
-                best_mapped_score = top_predictions[0]["score"]
+            conf = min(0.96, max(0.68, 0.55 + chosen["sim"]))
 
             return {
                 "top_predictions": top_predictions[:5],
-                "mapped_name": best_mapped[0] if best_mapped else None,
-                "mapped_category": best_mapped[1] if best_mapped else None,
-                "mapped_type": best_mapped[2] if best_mapped else None,
-                "raw_label": best_mapped[3] if best_mapped else None,
-                "confidence": min(0.96, max(0.55, best_mapped_score + 0.45)) if best_mapped else 0.4,
-                "embedding": embedding[0],
+                "mapped_name": chosen["label"],
+                "mapped_category": chosen["category"],
+                "catalog_id": chosen.get("catalog_id"),
+                "raw_label": chosen["label"],
+                "confidence": conf,
+                "embedding": avg_emb,
             }
         except Exception as e:
-            print(f"VisionONNXEngine inference error: {e}")
+            print(f"VisionONNXEngine CLIP inference error: {e}")
             return None
 
 
