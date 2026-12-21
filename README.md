@@ -5,22 +5,23 @@ PriceVision AI is a full-stack, AI-powered product price comparison platform. Us
 ---
 
 ### 🌐 Live Application Link
-🚀 **[https://pricevision-ai-1.onrender.com](https://pricevision-ai-1.onrender.com)**
+🚀 **[https://pricevision-ai-mu.vercel.app](https://pricevision-ai-mu.vercel.app)**
 
 ---
 
 ## Technical Stack
 * **Frontend**: React.js, Tailwind CSS, Framer Motion, Recharts, Lucide Icons, Vite
-* **Backend**: FastAPI, Python 3.11, Uvicorn, JSON/SQLite Database Engine, MongoDB Motor Client
-* **AI Engine**: EasyOCR, CLIP Vision matching simulator, and SentenceTransformers semantic text encoder
+* **Backend**: FastAPI, Python 3.12, Uvicorn, SQLite fallback / MongoDB Motor Client
+* **AI Engine**: EasyOCR (optional), PIL heuristics, TF-IDF / SentenceTransformers semantic text encoder
+* **Hosting**: Vercel Services (`vercel.json` routing Vite frontend + FastAPI Python Serverless Function)
 
 ---
 
 ## Getting Started
 
 ### Prerequisites
-* Python 3.11+
-* Node.js v18+ & npm
+* Python 3.12+
+* Node.js v20+ & npm
 
 ---
 

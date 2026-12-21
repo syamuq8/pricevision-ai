@@ -6,22 +6,22 @@ Welcome to the official developer and user documentation for **PriceVision AI**.
 
 ## 📐 Architecture & Workflow
 
-PriceVision AI utilizes a **Unified Single-Port Architecture** where the React frontend compiles into static files served directly by the FastAPI backend. This allows the entire platform to run on a single host.
+PriceVision AI runs on **Vercel Services** in production (`vercel.json`) and supports a **Unified Single-Port Architecture** locally where the React frontend compiles into static files served alongside the FastAPI backend.
 
 ```text
   ┌─────────────────────────────────────────────────────────┐
   │                     Browser Client                      │
   └────────────┬─────────────────────────────▲──────────────┘
-               │ Requests Web Page           │ Serves Static Files
+               │ /api/* -> Backend Service   │ /* -> Frontend CDN
                ▼                             │
   ┌──────────────────────────────────────────┴──────────────┐
-  │                FastAPI Server - Port 8000                │
+  │      Vercel Edge Routing / Local FastAPI (Port 8000)    │
   └────────────┬─────────────────────────────▲──────────────┘
                │ Processes Requests          │ Reads / Writes
                ▼                             ▼
   ┌────────────────────────┐    ┌───────────────────────────┐
   │   13 E-Commerce APIs   │    │  Database Controller      │
-  │   (Amazon, Flipkart)   │    │  (SQLite fallback / Mongo)│
+  │   (Amazon, Flipkart)   │    │  (MongoDB / SQLite /tmp)  │
   └────────────────────────┘    └───────────────────────────┘
 ```
 
@@ -33,14 +33,17 @@ Here is a map of the key directories and files in the repository:
 
 ```text
 pricevision-ai/
+├── vercel.json                # Vercel Services routing (Frontend Vite + Backend FastAPI)
+├── .python-version            # Pinned Python 3.12 runtime for Vercel
 ├── app.py                     # Root runner (starts unified FastAPI server with hot-reload)
 ├── run_app.bat                # 1-Click Windows launcher script
 ├── README.md                  # Quick start instructions & live URL link
 ├── backend/                   # Python FastAPI Server
+│   ├── main.py                # Vercel ASGI entrypoint exporting FastAPI app
 │   ├── app/
-│   │   ├── config.py          # Port, database, and folder configurations
-│   │   ├── database.py        # SQLite / MongoDB fallback adapter
-│   │   ├── main.py            # API routing, CORS, and React static file mount
+│   │   ├── config.py          # Environment, serverless /tmp paths, and DB settings
+│   │   ├── database.py        # MongoDB / SQLite fallback adapter
+│   │   ├── main.py            # API routing, CORS, health check, and static asset mount
 │   │   ├── routes/            # API Router handlers (Auth, Wishlist, Admin, etc.)
 │   │   └── services/          # Business logic (Vision matching, Scrapers)
 │   ├── run.py                 # Backend-only runner script
@@ -52,7 +55,8 @@ pricevision-ai/
     │   ├── context/           # React State Contexts (Auth, Theme)
     │   ├── pages/             # Layout Pages (Dashboard, SearchResults, Wishlist)
     │   ├── App.jsx            # Application root component
-    │   └── main.jsx           # Mounts React and intercepts local dev API requests
+    │   └── main.jsx           # Application entry point
+    ├── vite.config.js         # Vite config with /api dev proxy
     └── tailwind.config.js     # Theme color and font setup
 ```
 
@@ -116,15 +120,16 @@ For testing and reviewing the Admin features, log in using:
 
 ---
 
-## 🌐 Live Hosting on Render
+## 🌐 Live Hosting on Vercel
 
-The project is hosted live at:
-🚀 **[https://pricevision-ai-1.onrender.com](https://pricevision-ai-1.onrender.com)**
+The project is hosted live on Vercel at:
+🚀 **[https://pricevision-ai-mu.vercel.app](https://pricevision-ai-mu.vercel.app)**
 
-### Setup Configuration on Render:
-* **Service Type**: Web Service
-* **Language**: Python 3
-* **Root Directory**: `backend`
-* **Build Command**: `pip install -r requirements.txt`
-* **Start Command**: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-* **Environment Variable**: `PYTHON_VERSION = 3.11.9`
+### Setup Configuration on Vercel:
+* **Architecture**: Vercel Services (Beta) defined in root `vercel.json`
+* **Frontend Service**: `frontend/` (Vite React SPA with catch-all `/index.html` rewrite)
+* **Backend Service**: `backend/` (Python `3.12`, FastAPI entrypoint `main:app` on Fluid Compute)
+* **Routing**: `/api/*`, `/uploads/*`, `/docs`, and `/openapi.json` route to `backend`; all other routes serve `frontend`
+* **Optional Environment Variables**:
+  * `MONGODB_URL`: MongoDB Atlas connection string for persistent users, wishlists, and search history (falls back to ephemeral `/tmp` SQLite without it)
+  * `SECRET_KEY`: JWT signing secret for production auth tokens
