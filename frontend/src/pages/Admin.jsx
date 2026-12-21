@@ -17,9 +17,9 @@ export default function Admin() {
       const headers = { 'Authorization': `Bearer ${token}` };
       
       const [analyticsRes, usersRes, searchesRes] = await Promise.all([
-        fetch('http://localhost:8000/api/admin/analytics', { headers }),
-        fetch('http://localhost:8000/api/admin/users', { headers }),
-        fetch('http://localhost:8000/api/admin/searches', { headers })
+        fetch('/api/admin/analytics', { headers }),
+        fetch('/api/admin/users', { headers }),
+        fetch('/api/admin/searches', { headers })
       ]);
       
       const analyticsData = await analyticsRes.json();
@@ -45,7 +45,7 @@ export default function Admin() {
   const handleUpdateAffiliate = async (e) => {
     e.preventDefault();
     try {
-      const res = await fetch('http://localhost:8000/api/admin/affiliate', {
+      const res = await fetch('/api/admin/affiliate', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

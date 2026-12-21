@@ -1,15 +1,26 @@
+from contextlib import asynccontextmanager
 import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from app import database
 from app.config import settings
 from app.routes import auth, products, history, wishlist, notifications, admin
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Initialize backend state on startup (including MongoDB admin seed if configured)."""
+    await database.ensure_default_admin()
+    yield
+
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
     description="Full-stack AI-powered product price comparison platform APIs",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
 )
 
 # CORS Configuration
@@ -24,6 +35,7 @@ origins = [
 app.add_middleware(
     CORSMiddleware,
     allow_origins=origins,
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -36,6 +48,16 @@ app.include_router(history.router, prefix=settings.API_V1_STR)
 app.include_router(wishlist.router, prefix=settings.API_V1_STR)
 app.include_router(notifications.router, prefix=settings.API_V1_STR)
 app.include_router(admin.router, prefix=settings.API_V1_STR)
+
+
+@app.get("/api/health")
+def health_check():
+    """Health check endpoint for Vercel and local monitoring."""
+    return {
+        "status": "ok",
+        "service": settings.PROJECT_NAME,
+        "database_mode": "sqlite" if database.use_sqlite else "mongodb",
+    }
 
 # Serve uploaded product images
 app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")

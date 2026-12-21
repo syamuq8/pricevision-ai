@@ -6,9 +6,17 @@ backend/data/*.sqlite
 backend/uploads/*
 !backend/uploads/.gitkeep
 
+# Python cache
+__pycache__/
+**/__pycache__/
+*.py[cod]
+
 # Build outputs
 build/
 !frontend/dist/
+
+# Vercel local state
+.vercel/
 
 # OS/IDE
 .DS_Store

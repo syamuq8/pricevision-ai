@@ -15,7 +15,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
 
   useEffect(() => {
     if (token) {
-      fetch('http://localhost:8000/api/notifications', {
+      fetch('/api/notifications', {
         headers: { 'Authorization': `Bearer ${token}` }
       })
       .then(res => res.json())
@@ -25,7 +25,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
   }, [token, activeTab]);
 
   const markAsRead = (id) => {
-    fetch(`http://localhost:8000/api/notifications/${id}/read`, {
+    fetch(`/api/notifications/${id}/read`, {
       method: 'PUT',
       headers: { 'Authorization': `Bearer ${token}` }
     })

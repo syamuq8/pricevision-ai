@@ -39,7 +39,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
       const headers = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
       
-      const res = await fetch('http://localhost:8000/api/products/search/text', {
+      const res = await fetch('/api/products/search/text', {
         method: 'POST',
         headers,
         body: JSON.stringify({ query: editQuery })
@@ -84,7 +84,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
   // Fetch similar products & price history
   useEffect(() => {
     // 1. Fetch Similar
-    fetch(`http://localhost:8000/api/products/${product.product_id}/similar`)
+    fetch(`/api/products/${product.product_id}/similar`)
       .then(res => res.json())
       .then(data => {
         setSimilarProducts(data);
@@ -93,14 +93,14 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
       .catch(() => setSimilarLoading(false));
 
     // 2. Fetch Price History
-    fetch(`http://localhost:8000/api/products/${product.product_id}/price-history`)
+    fetch(`/api/products/${product.product_id}/price-history`)
       .then(res => res.json())
       .then(data => setPriceHistory(data))
       .catch(err => console.error("History fetch error:", err));
       
     // 3. Check if already in Wishlist
     if (user && token) {
-      fetch('http://localhost:8000/api/wishlist', {
+      fetch('/api/wishlist', {
         headers: { 'Authorization': `Bearer ${token}` }
       })
       .then(res => res.json())
@@ -124,7 +124,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
     const cheapestOffer = results[0];
     
     try {
-      const res = await fetch('http://localhost:8000/api/wishlist', {
+      const res = await fetch('/api/wishlist', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

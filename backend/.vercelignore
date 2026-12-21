@@ -1,0 +1,13 @@
+.venv
+data
+uploads
+tests
+test_ocr.py
+__pycache__
+**/__pycache__
+*.pyc
+*.db
+*.sqlite
+*.log
+Procfile
+runtime.txt

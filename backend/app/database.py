@@ -106,6 +106,11 @@ def init_sqlite_db():
     # Create a default admin user if it doesn't exist
     cursor.execute("SELECT * FROM users WHERE email = 'admin@pricevision.ai'")
     if not cursor.fetchone():
+        import bcrypt as _bcrypt
+        if not hasattr(_bcrypt, "__about__"):
+            class _About:
+                __version__ = _bcrypt.__version__
+            _bcrypt.__about__ = _About
         from passlib.hash import bcrypt
         admin_id = str(uuid.uuid4())
         hashed_pwd = bcrypt.hash("admin123")
@@ -120,6 +125,33 @@ def init_sqlite_db():
 
 if use_sqlite:
     init_sqlite_db()
+
+
+async def ensure_default_admin():
+    """Ensure the default admin user exists when running with MongoDB."""
+    if use_sqlite or mongo_db is None:
+        return
+    try:
+        existing = await mongo_db.users.find_one({"email": "admin@pricevision.ai"})
+        if not existing:
+            import bcrypt as _bcrypt
+            if not hasattr(_bcrypt, "__about__"):
+                class _About:
+                    __version__ = _bcrypt.__version__
+                _bcrypt.__about__ = _About
+            from passlib.hash import bcrypt
+            admin_id = str(uuid.uuid4())
+            hashed_pwd = bcrypt.hash("admin123")
+            await mongo_db.users.insert_one({
+                "_id": admin_id,
+                "email": "admin@pricevision.ai",
+                "full_name": "System Admin",
+                "hashed_password": hashed_pwd,
+                "is_admin": True,
+                "created_at": datetime.datetime.now().isoformat(),
+            })
+    except Exception as e:
+        print(f"MongoDB default admin seed skipped: {e}")
 
 # --- Unified Database Helper Functions ---
 
@@ -454,7 +486,8 @@ async def get_admin_analytics() -> Dict[str, Any]:
         
         image_searches = await mongo_db.searches.count_documents({"query_type": "image"})
         url_searches = await mongo_db.searches.count_documents({"query_type": "url"})
-        searches_by_type = {"image": image_searches, "url": url_searches}
+        text_searches = await mongo_db.searches.count_documents({"query_type": "text"})
+        searches_by_type = {"image": image_searches, "url": url_searches, "text": text_searches}
         
     return {
         "total_users": total_users,

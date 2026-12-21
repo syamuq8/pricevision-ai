@@ -41,7 +41,7 @@ export default function Dashboard({ onSearchComplete }) {
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
     try {
-      const res = await fetch('http://localhost:8000/api/products/search/text', {
+      const res = await fetch('/api/products/search/text', {
         method: 'POST',
         headers,
         body: JSON.stringify({ query: textQuery })
@@ -86,7 +86,7 @@ export default function Dashboard({ onSearchComplete }) {
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
     try {
-      const res = await fetch('http://localhost:8000/api/products/search/image', {
+      const res = await fetch('/api/products/search/image', {
         method: 'POST',
         headers,
         body: formData
@@ -124,7 +124,7 @@ export default function Dashboard({ onSearchComplete }) {
     if (token) headers['Authorization'] = `Bearer ${token}`;
 
     try {
-      const res = await fetch('http://localhost:8000/api/products/search/url', {
+      const res = await fetch('/api/products/search/url', {
         method: 'POST',
         headers,
         body: JSON.stringify({ url: urlInput })

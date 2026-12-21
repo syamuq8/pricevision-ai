@@ -11,7 +11,7 @@ export default function Wishlist() {
   const fetchWishlist = () => {
     if (!token) return;
     setLoading(true);
-    fetch('http://localhost:8000/api/wishlist', {
+    fetch('/api/wishlist', {
       headers: {
         'Authorization': `Bearer ${token}`
       }
@@ -32,7 +32,7 @@ export default function Wishlist() {
   }, [token]);
 
   const removeItem = (id) => {
-    fetch(`http://localhost:8000/api/wishlist/${id}`, {
+    fetch(`/api/wishlist/${id}`, {
       method: 'DELETE',
       headers: {
         'Authorization': `Bearer ${token}`

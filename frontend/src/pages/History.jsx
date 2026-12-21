@@ -10,7 +10,7 @@ export default function History({ onReRunSearch }) {
   const fetchHistory = () => {
     if (!token) return;
     setLoading(true);
-    fetch('http://localhost:8000/api/history', {
+    fetch('/api/history', {
       headers: {
         'Authorization': `Bearer ${token}`
       }
@@ -31,7 +31,7 @@ export default function History({ onReRunSearch }) {
   }, [token]);
 
   const deleteItem = (id) => {
-    fetch(`http://localhost:8000/api/history/${id}`, {
+    fetch(`/api/history/${id}`, {
       method: 'DELETE',
       headers: {
         'Authorization': `Bearer ${token}`
@@ -55,7 +55,7 @@ export default function History({ onReRunSearch }) {
     try {
       let res;
       if (record.query_type === 'url') {
-        res = await fetch('http://localhost:8000/api/products/search/url', {
+        res = await fetch('/api/products/search/url', {
           method: 'POST',
           headers,
           body: JSON.stringify({ url: record.query_val })
@@ -68,7 +68,7 @@ export default function History({ onReRunSearch }) {
         const formData = new FormData();
         formData.append('file', mockFile);
         
-        res = await fetch('http://localhost:8000/api/products/search/image', {
+        res = await fetch('/api/products/search/image', {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${token}` },
           body: formData
