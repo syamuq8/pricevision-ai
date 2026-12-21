@@ -88,6 +88,13 @@ _BOT_TITLE_MARKERS = (
     "sorry!",
 )
 
+_GENERIC_SITE_TITLES = {
+    "amazon", "amazon.in", "amazon.com", "flipkart", "flipkart.com", "myntra",
+    "ajio", "meesho", "croma", "reliance digital", "reliancedigital", "tata cliq",
+    "tatacliq", "vijay sales", "vijaysales", "snapdeal", "nykaa", "firstcry",
+    "jiomart", "online shopping", "home", "welcome",
+}
+
 
 def _normalize_text(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-zA-Z0-9.+&'\-/\s]", " ", text or "")).strip()
@@ -633,17 +640,22 @@ class URLScraperEngine:
                         scraped_title = soup.title.string.strip()
 
                     if scraped_title:
+                        # Clean common retailer suffixes
+                        scraped_title = re.sub(
+                            r"\s*[-|:]\s*(Buy Online|Amazon\.in|Flipkart\.com|Myntra|Ajio|Croma|Reliance Digital).*$",
+                            "",
+                            scraped_title,
+                            flags=re.IGNORECASE,
+                        ).strip()
                         low = scraped_title.lower()
-                        if any(marker in low for marker in _BOT_TITLE_MARKERS):
+                        host = urlparse(url).netloc.replace("www.", "").lower()
+                        if (
+                            any(marker in low for marker in _BOT_TITLE_MARKERS)
+                            or low in _GENERIC_SITE_TITLES
+                            or low == host
+                            or (slug_title and len(scraped_title.split()) < 2)
+                        ):
                             scraped_title = ""
-                        else:
-                            # Clean common retailer suffixes
-                            scraped_title = re.sub(
-                                r"\s*[-|:]\s*(Buy Online|Amazon\.in|Flipkart\.com|Myntra|Ajio|Croma|Reliance Digital).*$",
-                                "",
-                                scraped_title,
-                                flags=re.IGNORECASE,
-                            ).strip()
             except Exception:
                 pass
 
