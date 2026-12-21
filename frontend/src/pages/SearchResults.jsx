@@ -31,7 +31,9 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
     setAlertSet(false);
   }, [product.product_name, product.title]);
 
-  const bestDirectUrl = sortedResults[0]?.url || results[0]?.url || '';
+  const liveOffer = results.find(r => r.is_live);
+  const bestOffer = sortedResults[0] || results[0];
+  const bestDirectUrl = liveOffer?.url || bestOffer?.url || '';
   const openProductPage = (url) => {
     if (url) window.open(url, '_blank', 'noopener,noreferrer');
   };
@@ -388,7 +390,12 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
       {/* Main Comparison Section: Filters & Product Cards Grid */}
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-3">
-          <h3 className="text-lg font-extrabold text-slate-200">Offers & Stores Comparison</h3>
+          <div className="flex items-center gap-3">
+            <h3 className="text-lg font-extrabold text-slate-200">Offers & Stores Comparison</h3>
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/30 text-violet-300">
+              {sortedResults.length} Platforms
+            </span>
+          </div>
           
           {/* Sorter Pills */}
           <div className="flex flex-wrap gap-2">
@@ -452,9 +459,9 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                     </div>
                     <div>
                       <h4 className="font-bold text-slate-200 text-sm">{item.site_name}</h4>
-                      <span className={`inline-flex items-center gap-1 text-[10px] font-semibold ${item.is_live ? 'text-emerald-400' : 'text-slate-500'}`}>
-                        <span className={`h-1.5 w-1.5 rounded-full ${item.is_live ? 'bg-emerald-400' : 'bg-slate-500'}`}></span>
-                        {item.is_live ? 'Live Direct Link' : 'Estimated Rate'}
+                      <span className={`inline-flex items-center gap-1 text-[10px] font-semibold ${item.is_live ? 'text-emerald-400' : 'text-amber-400/90'}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${item.is_live ? 'bg-emerald-400' : 'bg-amber-400'}`}></span>
+                        {item.is_live ? 'Live Product Page' : 'Est. Rate • Check Store'}
                       </span>
                     </div>
                   </div>
@@ -508,7 +515,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                     onClick={(e) => e.stopPropagation()}
                     className="flex items-center justify-center gap-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700/80 text-[10px] font-bold text-slate-200 border border-slate-700/50 transition"
                   >
-                    <span>View Product</span>
+                    <span>{item.is_live ? 'Product Page' : 'Check Store'}</span>
                     <ExternalLink size={10} />
                   </a>
                   <a 
@@ -518,7 +525,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                     onClick={(e) => e.stopPropagation()}
                     className="flex items-center justify-center gap-1 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-[10px] font-extrabold text-white transition shadow shadow-violet-500/10"
                   >
-                    <span>Buy Now</span>
+                    <span>{item.is_live ? 'Buy Now' : 'Visit Site'}</span>
                     <ShoppingCart size={10} />
                   </a>
                 </div>

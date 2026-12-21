@@ -246,7 +246,13 @@ def _scrape_amazon(query_title: str, expected_price: float) -> Optional[Dict[str
 
     soup = BeautifulSoup(resp.text, "html.parser")
     candidates: List[Dict[str, Any]] = []
-    for item in soup.select("div[data-asin]")[:20]:
+    asin_cards = soup.select("div[data-component-type='s-search-result'][data-asin]")
+    if not asin_cards:
+        asin_cards = [
+            c for c in soup.select("div[data-asin]")
+            if len((c.get("data-asin") or "").strip()) == 10 and c.select_one("h2")
+        ]
+    for item in asin_cards[:24]:
         asin = (item.get("data-asin") or "").strip()
         if not asin:
             continue
@@ -468,16 +474,61 @@ def _scrape_firstcry(query_title: str, expected_price: float) -> Optional[Dict[s
     return _pick_best_match(query_title, expected_price, candidates)
 
 
+def _scrape_vijaysales(query_title: str, expected_price: float) -> Optional[Dict[str, Any]]:
+    api_url = (
+        "https://search.unbxd.io/bb8ef7667d38c04e8a81c80f4a43a998/"
+        "ss-unbxd-aapac-prod-vijaysales-magento33881704883825/search"
+        f"?q={quote_plus(query_title)}&rows=12"
+    )
+    resp = requests.get(api_url, headers={**_HEADERS, "Accept": "application/json"}, timeout=5.5)
+    if resp.status_code != 200:
+        return None
+
+    data = resp.json()
+    candidates: List[Dict[str, Any]] = []
+    for p in data.get("response", {}).get("products", [])[:12]:
+        name = (p.get("title") or "").strip()
+        sell = p.get("price") or p.get("sellingPrice")
+        mrp = p.get("mrp") or sell
+        raw_url = (p.get("productUrl") or p.get("url") or "").strip()
+        if not name or not sell or not raw_url:
+            continue
+        price = int(round(float(sell)))
+        mrp_i = max(price, int(round(float(mrp))))
+        discount = round(((mrp_i - price) / mrp_i) * 100) if mrp_i > price else 0
+        rating = round(float(p.get("aggregateAverageRating") or 4.3), 1)
+        reviews = int(p.get("aggregateReviewCount") or p.get("aggregateRatingCount") or 120)
+        full_url = raw_url if raw_url.startswith("http") else f"https://www.vijaysales.com/{raw_url.lstrip('/')}"
+
+        candidates.append({
+            "site_name": "Vijay Sales",
+            "title": name,
+            "price": price,
+            "original_price": mrp_i,
+            "discount": discount,
+            "rating": rating,
+            "reviews_count": reviews,
+            "delivery_charge": "Free",
+            "delivery_date": "In 2 Days",
+            "stock_status": "In Stock",
+            "url": full_url,
+            "is_live": True,
+        })
+
+    return _pick_best_match(query_title, expected_price, candidates)
+
+
 _SCRAPERS = {
     "Flipkart": _scrape_flipkart,
     "Amazon": _scrape_amazon,
     "Tata Cliq": _scrape_tatacliq,
+    "Vijay Sales": _scrape_vijaysales,
     "Myntra": _scrape_myntra,
     "Snapdeal": _scrape_snapdeal,
     "FirstCry": _scrape_firstcry,
 }
 
-_EXECUTOR = ThreadPoolExecutor(max_workers=6)
+_EXECUTOR = ThreadPoolExecutor(max_workers=8)
 
 
 def _clean_store_query(product_title: str) -> str:
