@@ -53,37 +53,7 @@ async def get_search_options():
 
 async def _record_and_seed_history(product_id: str, results: List[Dict[str, Any]]) -> None:
     """Record current offer prices and ensure baseline 30-day history points exist."""
-    for r in results:
-        await database.record_price(
-            site_name=r["site_name"],
-            product_key=product_id,
-            price=r["price"],
-        )
-        history = await database.get_price_history(r["site_name"], product_id)
-        if len(history) < 3:
-            conn = database.get_sqlite_conn() if database.use_sqlite else None
-            try:
-                for days_ago in (30, 20, 10):
-                    historical_date = (datetime.datetime.now() - datetime.timedelta(days=days_ago)).isoformat()
-                    seed_price = int(r["price"] * random.uniform(0.95, 1.15))
-                    if conn:
-                        conn.execute(
-                            "INSERT INTO price_history (id, site_name, product_key, price, created_at) VALUES (?, ?, ?, ?, ?)",
-                            (str(uuid.uuid4()), r["site_name"], product_id, seed_price, historical_date),
-                        )
-                    else:
-                        await database.mongo_db.price_history.insert_one({
-                            "_id": str(uuid.uuid4()),
-                            "site_name": r["site_name"],
-                            "product_key": product_id,
-                            "price": seed_price,
-                            "created_at": historical_date,
-                        })
-                if conn:
-                    conn.commit()
-            finally:
-                if conn:
-                    conn.close()
+    await database.record_and_seed_prices_batch(product_id, results)
 
 
 async def _run_comparison_pipeline(

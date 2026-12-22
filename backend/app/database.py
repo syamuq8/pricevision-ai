@@ -1,10 +1,15 @@
+import asyncio
+from contextlib import contextmanager
 import os
+import random
 import sqlite3
 import json
 import uuid
 import datetime
 from typing import List, Dict, Any, Optional
 from app.config import settings
+
+_sqlite_write_lock = asyncio.Lock()
 
 # Initialize database connections
 # We try to connect to MongoDB if MONGODB_URL is provided, else fallback to SQLite
@@ -30,156 +35,175 @@ else:
 
 # --- SQLite Setup & Connection ---
 def get_sqlite_conn():
-    conn = sqlite3.connect(settings.FALLBACK_DB_PATH)
+    conn = sqlite3.connect(
+        settings.FALLBACK_DB_PATH,
+        timeout=30.0,
+        check_same_thread=False,
+    )
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout = 30000")
     return conn
 
-def init_sqlite_db():
+
+@contextmanager
+def _sqlite_conn(commit: bool = False):
     conn = get_sqlite_conn()
-    cursor = conn.cursor()
-    
-    # Users table
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS users (
-        id TEXT PRIMARY KEY,
-        email TEXT UNIQUE NOT NULL,
-        full_name TEXT,
-        phone_number TEXT DEFAULT '',
-        hashed_password TEXT NOT NULL,
-        email_verified INTEGER DEFAULT 0,
-        is_admin INTEGER DEFAULT 0,
-        created_at TEXT
-    )
-    """)
+    try:
+        yield conn
+        if commit:
+            conn.commit()
+    finally:
+        conn.close()
 
-    # Safe column migration for pre-existing SQLite databases
-    existing_cols = {
-        row[1] for row in cursor.execute("PRAGMA table_info(users)").fetchall()
-    }
-    if "phone_number" not in existing_cols:
-        cursor.execute("ALTER TABLE users ADD COLUMN phone_number TEXT DEFAULT ''")
-    if "email_verified" not in existing_cols:
-        cursor.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 0")
 
-    # Pending Email OTP verification table
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS email_otps (
-        email TEXT PRIMARY KEY,
-        full_name TEXT,
-        phone_number TEXT,
-        hashed_password TEXT NOT NULL,
-        otp_hash TEXT NOT NULL,
-        expires_at TEXT NOT NULL,
-        created_at TEXT
-    )
-    """)
+def init_sqlite_db():
+    with _sqlite_conn(commit=True) as conn:
+        cursor = conn.cursor()
+        try:
+            cursor.execute("PRAGMA journal_mode = WAL")
+            cursor.execute("PRAGMA synchronous = NORMAL")
+        except sqlite3.OperationalError:
+            pass
 
-    # Visited Products table
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS visited_items (
-        id TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL,
-        product_id TEXT,
-        title TEXT NOT NULL,
-        site_name TEXT NOT NULL,
-        url TEXT NOT NULL,
-        price REAL,
-        category TEXT,
-        image_url TEXT,
-        visited_at TEXT NOT NULL
-    )
-    """)
-
-    # Orders table
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS orders (
-        id TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL,
-        order_number TEXT NOT NULL,
-        product_id TEXT,
-        title TEXT NOT NULL,
-        site_name TEXT NOT NULL,
-        price REAL NOT NULL,
-        quantity INTEGER DEFAULT 1,
-        status TEXT DEFAULT 'Order Placed',
-        url TEXT,
-        image_url TEXT,
-        ordered_at TEXT NOT NULL
-    )
-    """)
-    
-    # Searches table
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS searches (
-        id TEXT PRIMARY KEY,
-        user_id TEXT,
-        query_type TEXT, -- 'image' or 'url'
-        query_val TEXT,
-        results TEXT, -- JSON string
-        created_at TEXT
-    )
-    """)
-    
-    # Wishlist table
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS wishlist (
-        id TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL,
-        product_id TEXT NOT NULL,
-        title TEXT NOT NULL,
-        price REAL,
-        original_price REAL,
-        discount REAL,
-        rating REAL,
-        image_url TEXT,
-        url TEXT,
-        site_name TEXT,
-        created_at TEXT
-    )
-    """)
-    
-    # Notifications table
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS notifications (
-        id TEXT PRIMARY KEY,
-        user_id TEXT NOT NULL,
-        type TEXT NOT NULL, -- 'price_drop', 'restock', 'discount'
-        message TEXT NOT NULL,
-        read INTEGER DEFAULT 0,
-        created_at TEXT
-    )
-    """)
-    
-    # Price History table
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS price_history (
-        id TEXT PRIMARY KEY,
-        site_name TEXT NOT NULL,
-        product_key TEXT NOT NULL, -- e.g. Amazon:B08L5T315Q
-        price REAL NOT NULL,
-        created_at TEXT NOT NULL
-    )
-    """)
-    
-    # Create a default admin user if it doesn't exist
-    cursor.execute("SELECT * FROM users WHERE email = 'admin@pricevision.ai'")
-    if not cursor.fetchone():
-        import bcrypt as _bcrypt
-        if not hasattr(_bcrypt, "__about__"):
-            class _About:
-                __version__ = _bcrypt.__version__
-            _bcrypt.__about__ = _About
-        from passlib.hash import bcrypt
-        admin_id = str(uuid.uuid4())
-        hashed_pwd = bcrypt.hash("admin123")
-        cursor.execute(
-            "INSERT INTO users (id, email, full_name, phone_number, hashed_password, email_verified, is_admin, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (admin_id, "admin@pricevision.ai", "System Admin", "", hashed_pwd, 1, 1, datetime.datetime.now().isoformat())
+        # Users table
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id TEXT PRIMARY KEY,
+            email TEXT UNIQUE NOT NULL,
+            full_name TEXT,
+            phone_number TEXT DEFAULT '',
+            hashed_password TEXT NOT NULL,
+            email_verified INTEGER DEFAULT 0,
+            is_admin INTEGER DEFAULT 0,
+            created_at TEXT
         )
-        print("Default admin created: admin@pricevision.ai / admin123")
-        
-    conn.commit()
-    conn.close()
+        """)
+
+        # Safe column migration for pre-existing SQLite databases
+        existing_cols = {
+            row[1] for row in cursor.execute("PRAGMA table_info(users)").fetchall()
+        }
+        if "phone_number" not in existing_cols:
+            cursor.execute("ALTER TABLE users ADD COLUMN phone_number TEXT DEFAULT ''")
+        if "email_verified" not in existing_cols:
+            cursor.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 0")
+
+        # Pending Email OTP verification table
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS email_otps (
+            email TEXT PRIMARY KEY,
+            full_name TEXT,
+            phone_number TEXT,
+            hashed_password TEXT NOT NULL,
+            otp_hash TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            created_at TEXT
+        )
+        """)
+
+        # Visited Products table
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS visited_items (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            product_id TEXT,
+            title TEXT NOT NULL,
+            site_name TEXT NOT NULL,
+            url TEXT NOT NULL,
+            price REAL,
+            category TEXT,
+            image_url TEXT,
+            visited_at TEXT NOT NULL
+        )
+        """)
+
+        # Orders table
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS orders (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            order_number TEXT NOT NULL,
+            product_id TEXT,
+            title TEXT NOT NULL,
+            site_name TEXT NOT NULL,
+            price REAL NOT NULL,
+            quantity INTEGER DEFAULT 1,
+            status TEXT DEFAULT 'Order Placed',
+            url TEXT,
+            image_url TEXT,
+            ordered_at TEXT NOT NULL
+        )
+        """)
+
+        # Searches table
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS searches (
+            id TEXT PRIMARY KEY,
+            user_id TEXT,
+            query_type TEXT, -- 'image' or 'url'
+            query_val TEXT,
+            results TEXT, -- JSON string
+            created_at TEXT
+        )
+        """)
+
+        # Wishlist table
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS wishlist (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            product_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            price REAL,
+            original_price REAL,
+            discount REAL,
+            rating REAL,
+            image_url TEXT,
+            url TEXT,
+            site_name TEXT,
+            created_at TEXT
+        )
+        """)
+
+        # Notifications table
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS notifications (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            type TEXT NOT NULL, -- 'price_drop', 'restock', 'discount'
+            message TEXT NOT NULL,
+            read INTEGER DEFAULT 0,
+            created_at TEXT
+        )
+        """)
+
+        # Price History table
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS price_history (
+            id TEXT PRIMARY KEY,
+            site_name TEXT NOT NULL,
+            product_key TEXT NOT NULL, -- e.g. Amazon:B08L5T315Q
+            price REAL NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """)
+
+        # Create a default admin user if it doesn't exist
+        cursor.execute("SELECT * FROM users WHERE email = 'admin@pricevision.ai'")
+        if not cursor.fetchone():
+            import bcrypt as _bcrypt
+            if not hasattr(_bcrypt, "__about__"):
+                class _About:
+                    __version__ = _bcrypt.__version__
+                _bcrypt.__about__ = _About
+            from passlib.hash import bcrypt
+            admin_id = str(uuid.uuid4())
+            hashed_pwd = bcrypt.hash("admin123")
+            cursor.execute(
+                "INSERT INTO users (id, email, full_name, phone_number, hashed_password, email_verified, is_admin, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (admin_id, "admin@pricevision.ai", "System Admin", "", hashed_pwd, 1, 1, datetime.datetime.now().isoformat())
+            )
+            print("Default admin created: admin@pricevision.ai / admin123")
 
 if use_sqlite:
     init_sqlite_db()
@@ -371,27 +395,26 @@ async def record_visit(user_id: str, item_data: Dict[str, Any]) -> Dict[str, Any
         "visited_at": visited_at,
     }
     if use_sqlite:
-        conn = get_sqlite_conn()
-        # Avoid spamming consecutive duplicates of the exact same URL
-        conn.execute("DELETE FROM visited_items WHERE user_id = ? AND url = ?", (user_id, record["url"]))
-        conn.execute(
-            """INSERT INTO visited_items (id, user_id, product_id, title, site_name, url, price, category, image_url, visited_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                visit_id,
-                user_id,
-                record["product_id"],
-                record["title"],
-                record["site_name"],
-                record["url"],
-                record["price"],
-                record["category"],
-                record["image_url"],
-                visited_at,
-            ),
-        )
-        conn.commit()
-        conn.close()
+        async with _sqlite_write_lock:
+            with _sqlite_conn(commit=True) as conn:
+                # Avoid spamming consecutive duplicates of the exact same URL
+                conn.execute("DELETE FROM visited_items WHERE user_id = ? AND url = ?", (user_id, record["url"]))
+                conn.execute(
+                    """INSERT INTO visited_items (id, user_id, product_id, title, site_name, url, price, category, image_url, visited_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        visit_id,
+                        user_id,
+                        record["product_id"],
+                        record["title"],
+                        record["site_name"],
+                        record["url"],
+                        record["price"],
+                        record["category"],
+                        record["image_url"],
+                        visited_at,
+                    ),
+                )
     else:
         await mongo_db.visited_items.delete_many({"user_id": user_id, "url": record["url"]})
         doc = dict(record)
@@ -448,27 +471,26 @@ async def create_order(user_id: str, order_data: Dict[str, Any]) -> Dict[str, An
         "ordered_at": ordered_at,
     }
     if use_sqlite:
-        conn = get_sqlite_conn()
-        conn.execute(
-            """INSERT INTO orders (id, user_id, order_number, product_id, title, site_name, price, quantity, status, url, image_url, ordered_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (
-                order_id,
-                user_id,
-                order_number,
-                record["product_id"],
-                record["title"],
-                record["site_name"],
-                record["price"],
-                record["quantity"],
-                record["status"],
-                record["url"],
-                record["image_url"],
-                ordered_at,
-            ),
-        )
-        conn.commit()
-        conn.close()
+        async with _sqlite_write_lock:
+            with _sqlite_conn(commit=True) as conn:
+                conn.execute(
+                    """INSERT INTO orders (id, user_id, order_number, product_id, title, site_name, price, quantity, status, url, image_url, ordered_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        order_id,
+                        user_id,
+                        order_number,
+                        record["product_id"],
+                        record["title"],
+                        record["site_name"],
+                        record["price"],
+                        record["quantity"],
+                        record["status"],
+                        record["url"],
+                        record["image_url"],
+                        ordered_at,
+                    ),
+                )
     else:
         doc = dict(record)
         doc["_id"] = order_id
@@ -494,15 +516,13 @@ async def get_user_orders(user_id: str, limit: int = 40) -> List[Dict[str, Any]]
 
 async def update_order_status(user_id: str, order_id: str, status_val: str) -> bool:
     if use_sqlite:
-        conn = get_sqlite_conn()
-        cur = conn.execute(
-            "UPDATE orders SET status = ? WHERE user_id = ? AND id = ?",
-            (status_val, user_id, order_id),
-        )
-        conn.commit()
-        ok = cur.rowcount > 0
-        conn.close()
-        return ok
+        async with _sqlite_write_lock:
+            with _sqlite_conn(commit=True) as conn:
+                cur = conn.execute(
+                    "UPDATE orders SET status = ? WHERE user_id = ? AND id = ?",
+                    (status_val, user_id, order_id),
+                )
+                return cur.rowcount > 0
     else:
         res = await mongo_db.orders.update_one(
             {"_id": order_id, "user_id": user_id},
@@ -525,13 +545,12 @@ async def save_search_record(user_id: Optional[str], query_type: str, query_val:
     }
     
     if use_sqlite:
-        conn = get_sqlite_conn()
-        conn.execute(
-            "INSERT INTO searches (id, user_id, query_type, query_val, results, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (search_id, user_id, query_type, query_val, json.dumps(results), created_at)
-        )
-        conn.commit()
-        conn.close()
+        async with _sqlite_write_lock:
+            with _sqlite_conn(commit=True) as conn:
+                conn.execute(
+                    "INSERT INTO searches (id, user_id, query_type, query_val, results, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                    (search_id, user_id, query_type, query_val, json.dumps(results), created_at)
+                )
     else:
         doc = dict(record)
         doc["_id"] = search_id
@@ -696,13 +715,12 @@ async def record_price(site_name: str, product_key: str, price: float):
     p_id = str(uuid.uuid4())
     
     if use_sqlite:
-        conn = get_sqlite_conn()
-        conn.execute(
-            "INSERT INTO price_history (id, site_name, product_key, price, created_at) VALUES (?, ?, ?, ?, ?)",
-            (p_id, site_name, product_key, price, created_at)
-        )
-        conn.commit()
-        conn.close()
+        async with _sqlite_write_lock:
+            with _sqlite_conn(commit=True) as conn:
+                conn.execute(
+                    "INSERT INTO price_history (id, site_name, product_key, price, created_at) VALUES (?, ?, ?, ?, ?)",
+                    (p_id, site_name, product_key, price, created_at),
+                )
     else:
         await mongo_db.price_history.insert_one({
             "_id": p_id,
@@ -711,6 +729,52 @@ async def record_price(site_name: str, product_key: str, price: float):
             "price": price,
             "created_at": created_at
         })
+
+
+async def record_and_seed_prices_batch(product_id: str, results: List[Dict[str, Any]]) -> None:
+    """Record current offer prices and ensure baseline 30-day history in one single DB lock/transaction."""
+    if not results:
+        return
+    now_dt = datetime.datetime.now()
+    now_iso = now_dt.isoformat()
+
+    if use_sqlite:
+        async with _sqlite_write_lock:
+            with _sqlite_conn(commit=True) as conn:
+                for r in results:
+                    site_name = r["site_name"]
+                    price = float(r["price"])
+                    conn.execute(
+                        "INSERT INTO price_history (id, site_name, product_key, price, created_at) VALUES (?, ?, ?, ?, ?)",
+                        (str(uuid.uuid4()), site_name, product_id, price, now_iso),
+                    )
+                    cnt = conn.execute(
+                        "SELECT COUNT(*) FROM price_history WHERE site_name = ? AND product_key = ?",
+                        (site_name, product_id),
+                    ).fetchone()[0]
+                    if cnt < 3:
+                        for days_ago in (30, 20, 10):
+                            hist_dt = (now_dt - datetime.timedelta(days=days_ago)).isoformat()
+                            seed_price = int(price * random.uniform(0.95, 1.15))
+                            conn.execute(
+                                "INSERT INTO price_history (id, site_name, product_key, price, created_at) VALUES (?, ?, ?, ?, ?)",
+                                (str(uuid.uuid4()), site_name, product_id, seed_price, hist_dt),
+                            )
+    else:
+        for r in results:
+            await record_price(site_name=r["site_name"], product_key=product_id, price=r["price"])
+            history = await get_price_history(r["site_name"], product_id)
+            if len(history) < 3:
+                for days_ago in (30, 20, 10):
+                    hist_dt = (now_dt - datetime.timedelta(days=days_ago)).isoformat()
+                    seed_price = int(r["price"] * random.uniform(0.95, 1.15))
+                    await mongo_db.price_history.insert_one({
+                        "_id": str(uuid.uuid4()),
+                        "site_name": r["site_name"],
+                        "product_key": product_id,
+                        "price": seed_price,
+                        "created_at": hist_dt,
+                    })
 
 async def get_price_history(site_name: str, product_key: str) -> List[Dict[str, Any]]:
     if use_sqlite:
