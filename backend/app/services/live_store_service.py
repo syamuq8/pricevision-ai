@@ -2,6 +2,7 @@
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import ContextVar, copy_context
 import json
 import re
 from typing import Any, Dict, List, Optional
@@ -38,6 +39,15 @@ _ACCESSORY_WORDS = (
 )
 
 
+_ALLOW_ACCESSORIES_CTX: ContextVar[bool] = ContextVar("_ALLOW_ACCESSORIES_CTX", default=False)
+
+_ACCESSORY_QUERY_WORDS = (
+    "case", "cover", "glass", "protector", "cable", "charger", "strap",
+    "band", "skin", "power bank", "powerbank", "adapter", "stand", "holder",
+    "mount", "neckband", "earphone", "earphones", "selfie", "accessor",
+)
+
+
 def _is_valid_candidate(
     query_title: str,
     expected_price: float,
@@ -51,8 +61,8 @@ def _is_valid_candidate(
     q_low = query_title.lower()
     c_low = cand_title.lower()
 
-    # Reject accessories/cases unless user explicitly asked for them
-    user_wants_accessory = any(w in q_low for w in ("case", "cover", "glass", "protector", "cable", "charger", "strap", "band", "skin"))
+    # Reject accessories/cases unless user asked for them OR selected Mobile Accessories category
+    user_wants_accessory = _ALLOW_ACCESSORIES_CTX.get() or any(w in q_low for w in _ACCESSORY_QUERY_WORDS)
     if not user_wants_accessory and any(bad in c_low for bad in _ACCESSORY_WORDS):
         return 0.0
 
@@ -544,6 +554,7 @@ async def fetch_live_store_offers(
     product_title: str,
     expected_price: float,
     store_names: List[str],
+    category: str = "",
 ) -> Dict[str, Dict[str, Any]]:
     """Concurrently fetch real product pages and live prices for supported stores."""
     loop = asyncio.get_running_loop()
@@ -552,11 +563,20 @@ async def fetch_live_store_offers(
         return {}
 
     search_query = _clean_store_query(product_title)
+    allow_acc = "accessor" in (category or "").lower()
+    if allow_acc and not any(w in search_query.lower() for w in _ACCESSORY_QUERY_WORDS):
+        search_query = f"{search_query} mobile cover charger accessory"
 
     async def _run_one(name: str) -> Optional[Dict[str, Any]]:
         try:
+            ctx = copy_context()
+
+            def _invoke():
+                _ALLOW_ACCESSORIES_CTX.set(allow_acc)
+                return _SCRAPERS[name](search_query, expected_price)
+
             return await asyncio.wait_for(
-                loop.run_in_executor(_EXECUTOR, _SCRAPERS[name], search_query, expected_price),
+                loop.run_in_executor(_EXECUTOR, ctx.run, _invoke),
                 timeout=6.0,
             )
         except Exception:

@@ -233,7 +233,7 @@ class TextMLModels:
             return "smartphone"
         # Check more specific types before generic ones (smartwatch before watch, earbuds before headphones)
         ordered_types = [
-            "smartwatch", "watch", "tablet", "laptop", "smartphone", "earbuds",
+            "mobile_accessory", "smartwatch", "watch", "tablet", "laptop", "smartphone", "earbuds",
             "headphones", "speaker", "television", "camera", "console", "mouse",
             "keyboard", "monitor", "shoes", "sunglasses", "backpack", "perfume",
             "skincare", "coffee", "vacuum", "supplement", "baby_care", "appliance",
@@ -259,6 +259,7 @@ class TextMLModels:
 
         ptype = self.infer_product_type(text)
         fallback_map = {
+            "mobile_accessory": "Electronics - Mobile Accessories",
             "smartphone": "Electronics - Smartphones",
             "laptop": "Electronics - Laptops",
             "tablet": "Electronics - Laptops",
@@ -303,7 +304,7 @@ class TextMLModels:
 
         return 4999.0
 
-    def match_catalog(self, query: str) -> List[Tuple[Dict[str, Any], float]]:
+    def match_catalog(self, query: str, category_hint: Optional[str] = None) -> List[Tuple[Dict[str, Any], float]]:
         """
         Match query against PRODUCT_CATALOG using hybrid ML similarity + strict
         brand / product-type / generation compatibility checks so unmatched
@@ -319,6 +320,9 @@ class TextMLModels:
         q_brand = self.extract_brand(q_clean)
         q_brand_known = q_brand in KNOWN_BRANDS
         q_models = _extract_model_numbers(q_clean)
+        hint_clean = (category_hint or "").strip().lower()
+        if hint_clean in ("", "auto", "auto-detect", "all"):
+            hint_clean = ""
 
         if self.catalog_vectorizer is not None and self.catalog_matrix is not None:
             q_vec = self.catalog_vectorizer.transform([q_clean])
@@ -333,6 +337,10 @@ class TextMLModels:
 
         scored: List[Tuple[Dict[str, Any], float]] = []
         for idx, product in enumerate(PRODUCT_CATALOG):
+            if hint_clean:
+                p_cat_low = product["category"].lower()
+                if hint_clean not in p_cat_low and p_cat_low not in hint_clean:
+                    continue
             p_type = product.get("product_type")
             p_brand = product["brand"]
             p_models = _extract_model_numbers(f"{product['title']} {product['model_number']}")

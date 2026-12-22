@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useContext } from 'react';
 import { 
   ArrowLeft, Heart, ExternalLink, ShieldCheck, Zap, Award, Percent, 
-  TrendingDown, ShoppingCart, Info, Star, Compass, BellRing
+  TrendingDown, ShoppingCart, Info, Star, Compass, BellRing, SlidersHorizontal
 } from 'lucide-react';
 import { AuthContext } from '../context/AuthContext';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend } from 'recharts';
 import { motion } from 'framer-motion';
+import PlatformCategorySelector from '../components/PlatformCategorySelector';
 
 export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
   const { user, token } = useContext(AuthContext);
@@ -21,15 +22,26 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
   const [similarLoading, setSimilarLoading] = useState(true);
   const [alertSet, setAlertSet] = useState(false);
 
-  // States for query editing
+  // States for query & platform filtering
   const [editQuery, setEditQuery] = useState(displayTitle);
+  const [selectedCategory, setSelectedCategory] = useState(product.category || 'auto');
+  const [selectedPlatforms, setSelectedPlatforms] = useState(
+    searchData.selected_platforms || results.map(r => r.site_name)
+  );
+  const [showFilters, setShowFilters] = useState(false);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
 
   useEffect(() => {
     setEditQuery(product.product_name || product.title || '');
+    setSelectedCategory(product.category || 'auto');
+    if (searchData.selected_platforms?.length) {
+      setSelectedPlatforms(searchData.selected_platforms);
+    } else {
+      setSelectedPlatforms(results.map(r => r.site_name));
+    }
     setAlertSet(false);
-  }, [product.product_name, product.title]);
+  }, [product.product_name, product.title, product.category, searchData.selected_platforms, results]);
 
   const liveOffer = results.find(r => r.is_live);
   const bestOffer = sortedResults[0] || results[0];
@@ -41,6 +53,11 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
 
   const executeTextSearch = async (queryText) => {
     if (!queryText?.trim()) return;
+    if (selectedPlatforms.length === 0) {
+      setSearchError('Please select at least 1 platform to compare.');
+      setShowFilters(true);
+      return;
+    }
     
     setSearching(true);
     setSearchError('');
@@ -52,7 +69,11 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
       const res = await fetch('/api/products/search/text', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ query: queryText.trim() })
+        body: JSON.stringify({
+          query: queryText.trim(),
+          category: selectedCategory === 'auto' ? null : selectedCategory,
+          platforms: selectedPlatforms,
+        })
       });
       
       if (!res.ok) throw new Error('Search update failed');
@@ -222,30 +243,62 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
         </div>
       </div>
 
-      {/* Query Corrector / Manual Override search field */}
-      <div className="glass-panel p-5 rounded-3xl border border-slate-800/85 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest">Matched Product Details</h4>
-          <p className="text-xs text-slate-500">Not the correct product? Edit the product title below to compare again.</p>
+      {/* Query Corrector / Manual Override & Category + Platform Filter */}
+      <div className="space-y-3">
+        <div className="glass-panel p-5 rounded-3xl border border-teal-900/40 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h4 className="text-xs font-black text-slate-300 uppercase tracking-widest">Matched Product Details</h4>
+            <p className="text-xs text-slate-400">Edit query, category, or platforms below and compare again.</p>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2 max-w-2xl w-full justify-end">
+            <button
+              type="button"
+              onClick={() => setShowFilters(prev => !prev)}
+              className={`px-3.5 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 transition ${
+                showFilters
+                  ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
+                  : 'bg-slate-950/70 border-teal-900/50 text-cyan-300 hover:border-cyan-400/50'
+              }`}
+            >
+              <SlidersHorizontal size={13} />
+              <span>Category &amp; Platforms ({selectedPlatforms.length})</span>
+            </button>
+            <form onSubmit={handleUpdateSearch} className="flex gap-2 flex-1">
+              <input 
+                type="text" 
+                value={editQuery}
+                onChange={e => setEditQuery(e.target.value)}
+                placeholder="e.g. Sony WH-1000XM5 Headphones..."
+                className="flex-1 bg-slate-950/80 border border-teal-900/50 focus:border-emerald-400 rounded-xl px-4 py-2.5 text-xs outline-none text-slate-200 transition"
+              />
+              <button 
+                type="submit" 
+                disabled={searching}
+                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-xs font-extrabold text-slate-950 transition flex items-center gap-1.5 shrink-0"
+              >
+                {searching ? (
+                  <span className="animate-spin rounded-full h-3 w-3 border-t border-slate-950"></span>
+                ) : "Compare Again"}
+              </button>
+            </form>
+          </div>
         </div>
-        <form onSubmit={handleUpdateSearch} className="flex gap-2 max-w-lg w-full">
-          <input 
-            type="text" 
-            value={editQuery}
-            onChange={e => setEditQuery(e.target.value)}
-            placeholder="e.g. Sony WH-1000XM5 Headphones..."
-            className="flex-1 bg-slate-950/80 border border-teal-900/50 focus:border-emerald-400 rounded-xl px-4 py-2.5 text-xs outline-none text-slate-200 transition"
+
+        {showFilters && (
+          <PlatformCategorySelector
+            compact
+            selectedCategory={selectedCategory}
+            onCategoryChange={(catId) => {
+              setSelectedCategory(catId);
+              setSearchError('');
+            }}
+            selectedPlatforms={selectedPlatforms}
+            onPlatformsChange={(list) => {
+              setSelectedPlatforms(list);
+              setSearchError('');
+            }}
           />
-          <button 
-            type="submit" 
-            disabled={searching}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-xs font-extrabold text-slate-950 transition flex items-center gap-1.5 shrink-0"
-          >
-            {searching ? (
-              <span className="animate-spin rounded-full h-3 w-3 border-t border-slate-100"></span>
-            ) : "Compare Again"}
-          </button>
-        </form>
+        )}
       </div>
       {searchError && (
         <p className="text-xs text-rose-400 font-semibold px-2">{searchError}</p>

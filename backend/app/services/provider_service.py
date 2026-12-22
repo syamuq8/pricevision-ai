@@ -3,11 +3,28 @@
 import asyncio
 import hashlib
 import random
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from urllib.parse import quote, quote_plus
 
 from app.config import settings
 from app.services.live_store_service import fetch_live_store_offers
+
+CATEGORIES_CATALOG = [
+    {"id": "auto", "label": "Auto-Detect (AI)", "short": "Auto-Detect"},
+    {"id": "Electronics - Mobile Accessories", "label": "Mobile Accessories (Cases, Chargers, Power Banks)", "short": "Mobile Accessories"},
+    {"id": "Electronics - Smartphones", "label": "Smartphones & 5G Mobiles", "short": "Smartphones"},
+    {"id": "Electronics - Laptops", "label": "Laptops & Tablets", "short": "Laptops & Tablets"},
+    {"id": "Electronics - Audio", "label": "Audio, Headphones & Speakers", "short": "Audio & Buds"},
+    {"id": "Electronics - Wearables", "label": "Smartwatches & Wearables", "short": "Smartwatches"},
+    {"id": "Electronics - Cameras & Gaming", "label": "Cameras & Gaming Consoles", "short": "Cameras & Gaming"},
+    {"id": "Electronics - TV & Appliances", "label": "TVs & Large Appliances", "short": "TV & Appliances"},
+    {"id": "Footwear", "label": "Footwear & Sneakers", "short": "Footwear"},
+    {"id": "Fashion", "label": "Fashion, Clothing & Bags", "short": "Fashion"},
+    {"id": "Beauty & Cosmetics", "label": "Beauty, Skincare & Perfumes", "short": "Beauty"},
+    {"id": "Home & Kitchen", "label": "Home & Kitchen", "short": "Home & Kitchen"},
+    {"id": "Baby & Kids", "label": "Baby Care & Kids", "short": "Baby & Kids"},
+    {"id": "Groceries", "label": "Groceries & Beverages", "short": "Groceries"},
+]
 
 WEBSITES_METADATA = {
     "Amazon": {
@@ -173,6 +190,9 @@ class ProviderRegistry:
             if "groceries" in cat_lower:
                 if name in ["Amazon", "Flipkart", "JioMart", "Snapdeal"]:
                     active.append(provider)
+            elif "mobile accessories" in cat_lower or "accessory" in cat_lower:
+                if name in ["Amazon", "Flipkart", "Tata Cliq", "Croma", "Reliance Digital", "Vijay Sales", "Snapdeal", "Meesho"]:
+                    active.append(provider)
             elif "footwear" in cat_lower or "fashion" in cat_lower or "clothing" in cat_lower:
                 if name in ["Amazon", "Flipkart", "Myntra", "Ajio", "Tata Cliq", "Snapdeal", "Meesho"]:
                     active.append(provider)
@@ -197,18 +217,62 @@ class ProviderRegistry:
 
         return active or [self.providers["Amazon"], self.providers["Flipkart"]]
 
+    def filter_providers(
+        self, category: str, selected_platforms: Optional[List[str]] = None
+    ) -> List[BaseProvider]:
+        """Return strictly the user-selected platforms when provided, else category defaults."""
+        if selected_platforms:
+            seen = set()
+            chosen: List[BaseProvider] = []
+            for raw_name in selected_platforms:
+                name = raw_name.strip()
+                if name in self.providers and name not in seen:
+                    seen.add(name)
+                    chosen.append(self.providers[name])
+            if chosen:
+                return chosen
+        return self.get_providers_for_category(category)
+
+    def get_search_options(self) -> Dict[str, Any]:
+        """Return all supported categories (with recommended platforms) and all platforms metadata."""
+        categories = [
+            {
+                **cat,
+                "recommended_platforms": (
+                    ["Amazon", "Flipkart", "Tata Cliq", "Vijay Sales", "Croma", "Reliance Digital", "Myntra", "Snapdeal"]
+                    if cat["id"] == "auto"
+                    else [p.name for p in self.get_providers_for_category(cat["id"])]
+                ),
+            }
+            for cat in CATEGORIES_CATALOG
+        ]
+        platforms = [
+            {
+                "site_name": name,
+                "logo_color": meta["logo_color"],
+                "url_pattern": meta["url_pattern"],
+            }
+            for name, meta in WEBSITES_METADATA.items()
+        ]
+        return {"categories": categories, "platforms": platforms}
+
     async def search_all(
-        self, product_title: str, category: str, base_price: float = 5000, product_id: str = None
+        self,
+        product_title: str,
+        category: str,
+        base_price: float = 5000,
+        product_id: str = None,
+        selected_platforms: Optional[List[str]] = None,
     ) -> List[Dict[str, Any]]:
         """
-        Fetch live direct product pages and verified prices concurrently across matching stores,
-        and supplement remaining category stores calibrated to the verified live price so every search
-        shows a full multi-platform comparison.
+        Fetch live direct product pages and verified prices concurrently across the requested stores,
+        and supplement remaining selected stores calibrated to the verified live price so every search
+        shows multi-platform comparison strictly across selected platforms.
         """
-        active_providers = self.get_providers_for_category(category)
+        active_providers = self.filter_providers(category, selected_platforms)
         active_names = [p.name for p in active_providers]
 
-        live_hits = await fetch_live_store_offers(product_title, base_price, active_names)
+        live_hits = await fetch_live_store_offers(product_title, base_price, active_names, category=category)
 
         if live_hits:
             verified_results = []

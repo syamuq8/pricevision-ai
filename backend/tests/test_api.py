@@ -122,6 +122,28 @@ class TestPriceVisionAIBackend(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Smartphones", t_payload["product_details"]["category"])
         self.assertTrue(len(t_payload["results"]) > 0)
 
+        # Category + platform filtering: Mobile Accessories + exact selected platforms
+        opts_res = client.get("/api/products/options")
+        self.assertEqual(opts_res.status_code, 200)
+        opts_data = opts_res.json()
+        cat_ids = {c["id"] for c in opts_data["categories"]}
+        self.assertIn("Electronics - Mobile Accessories", cat_ids)
+
+        acc_res = client.post(
+            "/api/products/search/text",
+            json={
+                "query": "Spigen MagSafe Back Cover for iPhone 15",
+                "category": "Electronics - Mobile Accessories",
+                "platforms": ["Amazon", "Flipkart", "Croma"],
+            },
+        )
+        self.assertEqual(acc_res.status_code, 200)
+        acc_payload = acc_res.json()
+        self.assertEqual(acc_payload["product_details"]["category"], "Electronics - Mobile Accessories")
+        returned_sites = {r["site_name"] for r in acc_payload["results"]}
+        self.assertEqual(returned_sites, {"Amazon", "Flipkart", "Croma"})
+        self.assertEqual(acc_payload["additional_stores"], [])
+
     async def test_provider_registry(self):
         """Test concurrent mock provider searching and price differences"""
         results = await provider_registry.search_all("Apple iPhone 15 Pro", "Electronics - Smartphones", 120000.0)

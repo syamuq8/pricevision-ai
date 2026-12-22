@@ -133,11 +133,19 @@ def _smart_title(text: str) -> str:
     return clean
 
 
+def _normalize_category_hint(category: Optional[str]) -> Optional[str]:
+    clean = (category or "").strip()
+    if not clean or clean.lower() in ("auto", "auto-detect", "all", "all categories"):
+        return None
+    return clean
+
+
 class AIService:
     @staticmethod
-    def build_product_profile(query: str) -> Dict[str, Any]:
+    def build_product_profile(query: str, category_hint: Optional[str] = None) -> Dict[str, Any]:
         """Resolve a text query to a verified catalog match or an ML-predicted dynamic product."""
-        matches = text_ml.match_catalog(query)
+        clean_cat = _normalize_category_hint(category_hint)
+        matches = text_ml.match_catalog(query, category_hint=clean_cat)
         if matches:
             best_product, score = matches[0]
             return _catalog_to_details(
@@ -148,6 +156,7 @@ class AIService:
 
         return _build_dynamic_profile(
             title=_smart_title(query),
+            category=clean_cat,
             ocr_text=f"Text Query + ML Category/Price Estimation: {query.strip()}",
             confidence=0.89,
             method_tag="Scikit-Learn TF-IDF + Ridge/LogReg ML",
@@ -158,18 +167,21 @@ class AIService:
         image_path: str,
         original_filename: Optional[str] = None,
         override_query: Optional[str] = None,
+        category_hint: Optional[str] = None,
     ) -> Dict[str, Any]:
         """
         Analyze an uploaded product image using:
         1. Explicit user override query (if provided)
         2. Optional Gemini / AI Gateway Multimodal Vision (when key configured)
         3. Bundled RapidOCR ONNX (and optional EasyOCR mock/reader) text extraction
-        4. MobileNetV3-Large ONNX Vision CNN classification
+        4. CLIP ViT-B-32 ONNX zero-shot classification
         5. Meaningful filename heuristic (only for non-generic demo names like iphone.jpg)
         """
+        clean_cat = _normalize_category_hint(category_hint)
+
         # 1. Explicit user override query always takes priority over image heuristics
         if override_query and override_query.strip():
-            profile = AIService.build_product_profile(override_query.strip())
+            profile = AIService.build_product_profile(override_query.strip(), category_hint=clean_cat)
             profile["ocr_text"] = f"User Override Query: {override_query.strip()}"
             return profile
 
@@ -210,7 +222,7 @@ class AIService:
 
         # If OCR directly matches a catalog item with high confidence, return it
         if clean_ocr:
-            ocr_matches = text_ml.match_catalog(clean_ocr)
+            ocr_matches = text_ml.match_catalog(clean_ocr, category_hint=clean_cat)
             if ocr_matches and ocr_matches[0][1] >= 0.50:
                 return _catalog_to_details(
                     ocr_matches[0][0],
@@ -229,14 +241,14 @@ class AIService:
 
         if vision_res and vision_res.get("mapped_name"):
             v_name = vision_res["mapped_name"]
-            v_cat = vision_res.get("mapped_category")
+            v_cat = clean_cat or vision_res.get("mapped_category")
             v_conf = float(vision_res.get("confidence", 0.85))
             v_cid = vision_res.get("catalog_id")
 
             # Direct OCR brand + CLIP fusion when OCR detected a real brand
             if has_known_ocr_brand:
                 fused_query = v_name if ocr_brand.lower() in v_name.lower() else f"{ocr_brand} {v_name}"
-                fused_matches = text_ml.match_catalog(fused_query)
+                fused_matches = text_ml.match_catalog(fused_query, category_hint=clean_cat)
                 if fused_matches:
                     return _catalog_to_details(
                         fused_matches[0][0],
@@ -253,8 +265,8 @@ class AIService:
                     method_tag="CLIP ViT-B-32 ONNX + RapidOCR",
                 )
 
-            # High-confidence catalog match directly from CLIP Vision
-            if v_cid:
+            # High-confidence catalog match directly from CLIP Vision (only when category aligns)
+            if v_cid and not clean_cat:
                 cat_prod = next((p for p in PRODUCT_CATALOG if p["id"] == v_cid), None)
                 if cat_prod:
                     top_lbls = ", ".join(p["label"] for p in vision_res.get("top_predictions", [])[:3])
@@ -291,6 +303,7 @@ class AIService:
         if clean_ocr and len(clean_ocr) >= 4:
             return _build_dynamic_profile(
                 title=clean_ocr[:80].title(),
+                category=clean_cat,
                 ocr_text=ocr_text,
                 confidence=0.82,
                 method_tag="RapidOCR ONNX + Scikit-Learn ML",
@@ -300,7 +313,7 @@ class AIService:
         raw_name = os.path.splitext(os.path.basename(original_filename or image_path))[0]
         clean_filename = re.sub(r"[_.\-]+", " ", raw_name).strip()
         if clean_filename and not _GENERIC_FILENAME_RE.match(clean_filename):
-            matches = text_ml.match_catalog(clean_filename)
+            matches = text_ml.match_catalog(clean_filename, category_hint=clean_cat)
             if matches:
                 return _catalog_to_details(
                     matches[0][0],
@@ -310,6 +323,7 @@ class AIService:
             if len(clean_filename) >= 3 and "random_gadget" not in raw_name.lower():
                 return _build_dynamic_profile(
                     title=clean_filename.title(),
+                    category=clean_cat,
                     ocr_text=f"Filename Query: {clean_filename}",
                     confidence=0.80,
                     method_tag="ML Filename & Price Estimator",
@@ -319,7 +333,7 @@ class AIService:
         return _build_dynamic_profile(
             title="Unidentified Electronics / Shopping Product",
             brand="Generic",
-            category="Electronics",
+            category=clean_cat or "Electronics",
             base_price=2999.0,
             ocr_text="Could not extract clear product text or visual features. Try editing the product name above.",
             confidence=0.55,
@@ -334,12 +348,13 @@ class AIService:
         return extracted["title"]
 
     @staticmethod
-    def extract_url_details(url: str) -> Dict[str, Any]:
+    def extract_url_details(url: str, category_hint: Optional[str] = None) -> Dict[str, Any]:
         """Extract product details via live OpenGraph/JSON-LD scraping + URL slug + ML matching."""
+        clean_cat = _normalize_category_hint(category_hint)
         scraped = URLScraperEngine.extract(url)
         title = scraped["title"]
 
-        matches = text_ml.match_catalog(title)
+        matches = text_ml.match_catalog(title, category_hint=clean_cat)
         if matches:
             details = _catalog_to_details(
                 matches[0][0],
@@ -353,6 +368,7 @@ class AIService:
 
         return _build_dynamic_profile(
             title=title,
+            category=clean_cat,
             image_url=scraped.get("image_url"),
             base_price=scraped.get("scraped_price"),
             ocr_text=f"URL Extracted ({scraped['source_method']}): {title}",

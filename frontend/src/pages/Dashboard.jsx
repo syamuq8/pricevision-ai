@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Upload, Link as LinkIcon, Camera, Search, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import PlatformCategorySelector from '../components/PlatformCategorySelector';
+import { getRecommendedPlatformsForCategory } from '../utils/searchOptions';
 
 export default function Dashboard({ onSearchComplete }) {
   const [loading, setLoading] = useState(false);
@@ -10,6 +12,10 @@ export default function Dashboard({ onSearchComplete }) {
   const [error, setError] = useState('');
   const [textQuery, setTextQuery] = useState('');
   const [imageOverride, setImageOverride] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('auto');
+  const [selectedPlatforms, setSelectedPlatforms] = useState(() =>
+    getRecommendedPlatformsForCategory('auto')
+  );
 
   const loadingSteps = [
     "Initializing CLIP Vision & ML engine...",
@@ -21,9 +27,14 @@ export default function Dashboard({ onSearchComplete }) {
     "Rendering comparison dashboard..."
   ];
 
-  const runDirectQuery = async (searchText) => {
+  const runDirectQuery = async (searchText, categoryOverride = null) => {
     if (!searchText.trim()) return;
+    if (selectedPlatforms.length === 0) {
+      setError('Please select at least 1 platform to compare.');
+      return;
+    }
 
+    const activeCat = categoryOverride || selectedCategory;
     setLoading(true);
     setLoadingStep(3);
     setError('');
@@ -43,7 +54,11 @@ export default function Dashboard({ onSearchComplete }) {
       const res = await fetch('/api/products/search/text', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ query: searchText })
+        body: JSON.stringify({
+          query: searchText,
+          category: activeCat === 'auto' ? null : activeCat,
+          platforms: selectedPlatforms,
+        })
       });
 
       if (!res.ok) {
@@ -71,6 +86,10 @@ export default function Dashboard({ onSearchComplete }) {
       setError('Image exceeds the 4.2 MB upload limit. Please use a smaller image or type the product name.');
       return;
     }
+    if (selectedPlatforms.length === 0) {
+      setError('Please select at least 1 platform to compare.');
+      return;
+    }
 
     setLoading(true);
     setLoadingStep(0);
@@ -89,6 +108,10 @@ export default function Dashboard({ onSearchComplete }) {
     if (imageOverride.trim()) {
       formData.append('query', imageOverride.trim());
     }
+    if (selectedCategory && selectedCategory !== 'auto') {
+      formData.append('category', selectedCategory);
+    }
+    formData.append('platforms', JSON.stringify(selectedPlatforms));
 
     const token = localStorage.getItem('pv_token');
     const headers = {};
@@ -119,6 +142,10 @@ export default function Dashboard({ onSearchComplete }) {
   const handleUrlSubmit = async (e) => {
     e.preventDefault();
     if (!urlInput.trim()) return;
+    if (selectedPlatforms.length === 0) {
+      setError('Please select at least 1 platform to compare.');
+      return;
+    }
 
     setLoading(true);
     setLoadingStep(4); // Start later for url search since it doesn't need OCR/Vision
@@ -139,7 +166,11 @@ export default function Dashboard({ onSearchComplete }) {
       const res = await fetch('/api/products/search/url', {
         method: 'POST',
         headers,
-        body: JSON.stringify({ url: urlInput })
+        body: JSON.stringify({
+          url: urlInput,
+          category: selectedCategory === 'auto' ? null : selectedCategory,
+          platforms: selectedPlatforms,
+        })
       });
 
       if (!res.ok) {
@@ -222,6 +253,20 @@ export default function Dashboard({ onSearchComplete }) {
                 Upload a product photo, drop an image, or paste an e-commerce product link to find the lowest live price across multiple stores.
               </p>
             </div>
+
+            {/* Interactive Category & Platform Selection Panel */}
+            <PlatformCategorySelector
+              selectedCategory={selectedCategory}
+              onCategoryChange={(catId) => {
+                setSelectedCategory(catId);
+                setError('');
+              }}
+              selectedPlatforms={selectedPlatforms}
+              onPlatformsChange={(list) => {
+                setSelectedPlatforms(list);
+                setError('');
+              }}
+            />
 
             {/* Direct Text Search Option */}
             <form onSubmit={handleTextSearch} className="max-w-2xl mx-auto w-full glass-panel rounded-2xl p-1.5 flex gap-2 shadow-xl shadow-black/30">
@@ -353,6 +398,16 @@ export default function Dashboard({ onSearchComplete }) {
                     {demo.name}
                   </button>
                 ))}
+                <button
+                  onClick={() => {
+                    setSelectedCategory('Electronics - Mobile Accessories');
+                    runDirectQuery('Apple 20W USB-C Fast Charger', 'Electronics - Mobile Accessories');
+                  }}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold glass-card hover:border-emerald-400/50 transition-all text-slate-200 shadow-sm"
+                >
+                  <div className="h-2.5 w-2.5 rounded-full bg-gradient-to-tr from-emerald-300 to-cyan-400" />
+                  20W Charger (Mobile Accessory)
+                </button>
               </div>
             </div>
           </motion.div>

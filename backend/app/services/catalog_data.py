@@ -2,6 +2,7 @@
 
 CATEGORY_DEFAULT_IMAGES = {
     "Electronics - Smartphones": "https://images.unsplash.com/photo-1592899677977-9c10ca588bbd?w=400&fit=crop",
+    "Electronics - Mobile Accessories": "https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=400&fit=crop",
     "Electronics - Laptops": "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=400&fit=crop",
     "Electronics - Audio": "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&fit=crop",
     "Electronics - Wearables": "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&fit=crop",
@@ -471,6 +472,19 @@ ML_TRAINING_CORPUS = [
     ("iQOO Z9 5G Smartphone", "Electronics - Smartphones", "smartphone", 19999),
     ("Poco X6 Pro 5G Mobile", "Electronics - Smartphones", "smartphone", 25999),
     ("Google Pixel 8a 5G Phone", "Electronics - Smartphones", "smartphone", 49999),
+    # Mobile Accessories
+    ("Spigen MagSafe Back Cover Case for iPhone 15 Pro", "Electronics - Mobile Accessories", "mobile_accessory", 1499),
+    ("Apple 20W USB-C Power Adapter Fast Charger", "Electronics - Mobile Accessories", "mobile_accessory", 1699),
+    ("Samsung 25W USB-C Fast Travel Adapter Charger", "Electronics - Mobile Accessories", "mobile_accessory", 1299),
+    ("Xiaomi 20000mAh Power Bank 3i Fast Charging", "Electronics - Mobile Accessories", "mobile_accessory", 1999),
+    ("Anker PowerLine USB-C to Lightning Charging Cable", "Electronics - Mobile Accessories", "mobile_accessory", 899),
+    ("Spigen EZ Fit Tempered Glass Screen Protector", "Electronics - Mobile Accessories", "mobile_accessory", 999),
+    ("Portronics Clamp M3 Mobile Phone Holder Car Mount", "Electronics - Mobile Accessories", "mobile_accessory", 499),
+    ("DailyObjects Silicone Phone Back Case Cover", "Electronics - Mobile Accessories", "mobile_accessory", 699),
+    ("OnePlus Bullets Wireless Z2 Bluetooth Neckband Earphones", "Electronics - Mobile Accessories", "mobile_accessory", 1799),
+    ("Ambrane 10000mAh MagSafe Wireless Powerbank", "Electronics - Mobile Accessories", "mobile_accessory", 1499),
+    ("Belkin BoostCharge 30W PD Wall Charger Adapter", "Electronics - Mobile Accessories", "mobile_accessory", 1599),
+    ("Ringke Onyx Anti-Fingerprint Phone Case", "Electronics - Mobile Accessories", "mobile_accessory", 999),
     # Laptops & Tablets
     ("Apple MacBook Pro 14 M4 Laptop", "Electronics - Laptops", "laptop", 169900),
     ("Apple iPad Air M2 Tablet", "Electronics - Laptops", "tablet", 59900),
@@ -574,7 +588,8 @@ KNOWN_BRANDS = sorted(
     list(
         {p["brand"] for p in PRODUCT_CATALOG}
         | {
-            "OnePlus", "Nothing", "CMF", "Realme", "Redmi", "Xiaomi", "Poco", "iQOO",
+            "Samsung", "OnePlus", "Nothing", "CMF", "Realme", "Redmi", "Xiaomi", "Poco", "iQOO",
+            "Spigen", "Anker", "Belkin", "Portronics", "Ambrane", "Stuffcool", "DailyObjects", "Ringke", "ESR", "Duracell", "URBN", "SanDisk",
             "Vivo", "Oppo", "Motorola", "Google", "Pixel", "Asus", "Lenovo", "Acer", "MSI",
             "Bose", "Sennheiser", "Marshall", "Jabra", "Skullcandy", "Noise", "Fire-Boltt",
             "Garmin", "Titan", "Fossil", "Seiko", "Nikon", "Fujifilm", "GoPro", "DJI",
@@ -593,6 +608,15 @@ KNOWN_BRANDS = sorted(
 
 # Product-type keywords used by our semantic guard to prevent mismatching e.g. Apple Watch -> iPhone
 PRODUCT_TYPE_PATTERNS = {
+    "mobile_accessory": [
+        "back cover", "back case", "phone case", "silicone case", "magsafe case", "magsafe cover",
+        "flip cover", "bumper case", "tempered glass", "screen guard", "screen protector",
+        "camera lens protector", "charger", "fast charger", "wall charger", "car charger",
+        "charging brick", "power adapter", "adapter", "power bank", "powerbank",
+        "charging cable", "usb cable", "type-c cable", "type c cable", "usb-c cable",
+        "lightning cable", "data cable", "phone stand", "mobile holder", "car mount",
+        "pop socket", "selfie stick", "neckband", "mobile accessory", "mobile accessories",
+    ],
     "smartwatch": ["smartwatch", "apple watch", "galaxy watch", "colorfit", "wrist watch", "watch"],
     "watch": ["g-shock", "wristwatch", "analog watch", "watch"],
     "smartphone": ["smartphone", "iphone", "galaxy s", "galaxy a", "galaxy m", "galaxy z", "mobile", "phone", "redmi", "realme", "oneplus", "pixel", "nothing phone", "cmf phone"],

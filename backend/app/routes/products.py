@@ -1,4 +1,5 @@
 import datetime
+import json
 import os
 import random
 import uuid
@@ -18,10 +19,36 @@ router = APIRouter(prefix="/products", tags=["products"])
 
 class UrlSearchRequest(BaseModel):
     url: str
+    category: Optional[str] = None
+    platforms: Optional[List[str]] = None
 
 
 class TextSearchRequest(BaseModel):
     query: str
+    category: Optional[str] = None
+    platforms: Optional[List[str]] = None
+
+
+def _parse_platforms_form(raw_platforms: Optional[str]) -> Optional[List[str]]:
+    if not raw_platforms or not raw_platforms.strip():
+        return None
+    text = raw_platforms.strip()
+    if text.startswith("["):
+        try:
+            parsed = json.loads(text)
+            if isinstance(parsed, list):
+                cleaned = [str(p).strip() for p in parsed if str(p).strip()]
+                return cleaned or None
+        except Exception:
+            pass
+    cleaned = [p.strip() for p in text.split(",") if p.strip()]
+    return cleaned or None
+
+
+@router.get("/options")
+async def get_search_options():
+    """Return available categories (including Mobile Accessories) and supported comparison platforms."""
+    return provider_registry.get_search_options()
 
 
 async def _record_and_seed_history(product_id: str, results: List[Dict[str, Any]]) -> None:
@@ -64,6 +91,7 @@ async def _run_comparison_pipeline(
     query_type: str,
     query_val: str,
     current_user: Optional[Dict],
+    selected_platforms: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """Execute multi-store search, seed price history, generate AI tips, and persist search log."""
     product_id = product_details["product_id"]
@@ -77,12 +105,17 @@ async def _run_comparison_pipeline(
         category=product_details["category"],
         base_price=base_price,
         product_id=catalog_id,
+        selected_platforms=selected_platforms,
     )
     shown_names = [r["site_name"] for r in results]
-    additional_stores = provider_registry.get_additional_store_links(
-        product_details["product_name"],
-        product_details["category"],
-        shown_names,
+    additional_stores = (
+        []
+        if selected_platforms
+        else provider_registry.get_additional_store_links(
+            product_details["product_name"],
+            product_details["category"],
+            shown_names,
+        )
     )
 
     await _record_and_seed_history(product_id, results)
@@ -100,6 +133,7 @@ async def _run_comparison_pipeline(
         "product_details": product_details,
         "results": results,
         "additional_stores": additional_stores,
+        "selected_platforms": shown_names,
         "recommendations": ai_recommendations,
     }
 
@@ -108,6 +142,8 @@ async def _run_comparison_pipeline(
 async def search_by_image(
     file: UploadFile = File(...),
     query: Optional[str] = Form(None),
+    category: Optional[str] = Form(None),
+    platforms: Optional[str] = Form(None),
     current_user: Optional[Dict] = Depends(get_current_user_optional),
 ):
     safe_name = file.filename or "upload.jpg"
@@ -129,6 +165,7 @@ async def search_by_image(
             file_path,
             original_filename=safe_name,
             override_query=query,
+            category_hint=category,
         )
     finally:
         # Clean up ephemeral upload files in serverless environments
@@ -144,6 +181,7 @@ async def search_by_image(
         query_type="image",
         query_val=history_label,
         current_user=current_user,
+        selected_platforms=_parse_platforms_form(platforms),
     )
 
 
@@ -159,12 +197,13 @@ async def search_by_url(
             detail="Invalid URL format. Must start with http:// or https://",
         )
 
-    extracted = AIService.extract_url_details(url_clean)
+    extracted = AIService.extract_url_details(url_clean, category_hint=req.category)
     return await _run_comparison_pipeline(
         product_details=extracted,
         query_type="url",
         query_val=url_clean,
         current_user=current_user,
+        selected_platforms=req.platforms,
     )
 
 
@@ -180,12 +219,13 @@ async def search_by_text(
             detail="Search query cannot be empty",
         )
 
-    product_details = AIService.build_product_profile(clean_query)
+    product_details = AIService.build_product_profile(clean_query, category_hint=req.category)
     return await _run_comparison_pipeline(
         product_details=product_details,
         query_type="text",
         query_val=clean_query,
         current_user=current_user,
+        selected_platforms=req.platforms,
     )
 
 
