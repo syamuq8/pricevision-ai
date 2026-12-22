@@ -56,7 +56,7 @@ export default function Wishlist() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-violet-500"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-emerald-400"></div>
       </div>
     );
   }
@@ -66,7 +66,7 @@ export default function Wishlist() {
       <div className="flex items-center justify-between border-b border-slate-800 pb-5">
         <div>
           <h2 className="text-2xl font-black text-slate-100 flex items-center gap-2">
-            <Heart className="text-violet-400 fill-violet-400" size={24} />
+            <Heart className="text-emerald-400 fill-emerald-400" size={24} />
             My Wishlist ({items.length})
           </h2>
           <p className="text-xs text-slate-400 mt-1">Products you saved for price tracking</p>
@@ -134,7 +134,7 @@ export default function Wishlist() {
                     href={item.url} 
                     target="_blank" 
                     rel="noreferrer" 
-                    className="flex items-center gap-1 text-violet-400 hover:underline font-bold"
+                    className="flex items-center gap-1 text-cyan-400 hover:underline font-bold"
                   >
                     <span>Visit Shop</span>
                     <ExternalLink size={10} />

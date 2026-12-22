@@ -93,7 +93,7 @@ export default function History({ onReRunSearch }) {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-violet-500"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-emerald-400"></div>
       </div>
     );
   }
@@ -102,7 +102,7 @@ export default function History({ onReRunSearch }) {
     <div className="max-w-4xl mx-auto py-8 px-4 space-y-6">
       <div className="border-b border-slate-800 pb-5">
         <h2 className="text-2xl font-black text-slate-100 flex items-center gap-2">
-          <HistoryIcon className="text-violet-400" size={24} />
+          <HistoryIcon className="text-cyan-400" size={24} />
           Search History ({records.length})
         </h2>
         <p className="text-xs text-slate-400 mt-1">Previous searches and scanned files</p>
@@ -145,7 +145,7 @@ export default function History({ onReRunSearch }) {
               <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
                 <button
                   onClick={() => handleReRun(record)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600/95 hover:bg-violet-600 text-xs font-bold text-white transition shadow shadow-violet-500/10"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-xs font-extrabold text-slate-950 transition shadow shadow-emerald-500/20"
                 >
                   <RefreshCw size={12} />
                   <span>Compare Again</span>

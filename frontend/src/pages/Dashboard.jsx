@@ -12,11 +12,11 @@ export default function Dashboard({ onSearchComplete }) {
   const [imageOverride, setImageOverride] = useState('');
 
   const loadingSteps = [
-    "Initializing ONNX Vision & ML engine...",
-    "Running MobileNetV3 CNN image analysis...",
+    "Initializing CLIP Vision & ML engine...",
+    "Running CLIP ViT-B-32 ONNX image analysis...",
     "Extracting label text with RapidOCR ONNX...",
     "Predicting category & price with Scikit-Learn...",
-    "Querying e-commerce providers...",
+    "Querying live e-commerce providers...",
     "Generating AI smart recommendation...",
     "Rendering comparison dashboard..."
   ];
@@ -207,37 +207,37 @@ export default function Dashboard({ onSearchComplete }) {
               <motion.div 
                 initial={{ scale: 0.9 }}
                 animate={{ scale: 1 }}
-                className="inline-flex items-center gap-2 bg-violet-500/10 border border-violet-500/20 text-violet-400 px-3.5 py-1.5 rounded-full text-xs font-semibold"
+                className="inline-flex items-center gap-2 bg-emerald-500/10 border border-emerald-400/25 text-emerald-300 px-3.5 py-1.5 rounded-full text-xs font-semibold shadow-sm shadow-emerald-500/10"
               >
-                <Sparkles size={14} />
-                Powered by ONNX Vision, RapidOCR &amp; ML Models
+                <Sparkles size={14} className="text-cyan-400" />
+                Powered by CLIP ViT-B-32, RapidOCR &amp; ML Models
               </motion.div>
               <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight">
                 Compare Prices Using <br />
-                <span className="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-indigo-400 bg-clip-text text-transparent">
-                  Image Vision & URLs
+                <span className="bg-gradient-to-r from-emerald-400 via-cyan-300 to-amber-300 bg-clip-text text-transparent">
+                  Image Vision &amp; URLs
                 </span>
               </h1>
               <p className="text-slate-400 max-w-xl mx-auto text-base">
-                Upload a product photo, drop an image, or paste an e-commerce product link to find the lowest price across 13 major platforms.
+                Upload a product photo, drop an image, or paste an e-commerce product link to find the lowest live price across multiple stores.
               </p>
             </div>
 
             {/* Direct Text Search Option */}
-            <form onSubmit={handleTextSearch} className="max-w-2xl mx-auto w-full bg-slate-950/80 border border-slate-800/80 rounded-2xl p-1.5 flex gap-2 shadow-lg shadow-black/40 backdrop-blur-md">
+            <form onSubmit={handleTextSearch} className="max-w-2xl mx-auto w-full glass-panel rounded-2xl p-1.5 flex gap-2 shadow-xl shadow-black/30">
               <div className="flex-1 flex items-center gap-3 px-3">
-                <Search className="text-slate-500 shrink-0" size={18} />
+                <Search className="text-teal-400/80 shrink-0" size={18} />
                 <input 
                   type="text" 
                   value={textQuery}
                   onChange={e => setTextQuery(e.target.value)}
                   placeholder="Or search product name directly (e.g. iPhone 15 Pro, Sony Headphones)..."
-                  className="w-full bg-transparent text-xs text-slate-200 outline-none placeholder-slate-650"
+                  className="w-full bg-transparent text-xs text-slate-100 outline-none placeholder-slate-500"
                 />
               </div>
               <button 
                 type="submit"
-                className="px-5 py-2.5 bg-violet-600 hover:bg-violet-500 rounded-xl text-xs font-bold text-white transition flex items-center gap-1.5 shrink-0"
+                className="px-5 py-2.5 bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 rounded-xl text-xs font-extrabold text-slate-950 transition flex items-center gap-1.5 shrink-0 shadow-md shadow-emerald-500/20"
               >
                 <span>Search</span>
               </button>
@@ -257,10 +257,10 @@ export default function Dashboard({ onSearchComplete }) {
                 onDragOver={handleDrag} 
                 onDragLeave={handleDrag} 
                 onDrop={handleDrop}
-                className={`relative group rounded-3xl border p-8 flex flex-col justify-between items-center text-center cursor-pointer transition-all duration-300 min-h-[320px] ${
+                className={`relative group rounded-3xl border p-8 flex flex-col justify-between items-center text-center cursor-pointer transition-all duration-300 min-h-[320px] glass-card ${
                   dragActive 
-                    ? 'border-violet-500 bg-violet-950/20 shadow-lg shadow-violet-500/10' 
-                    : 'border-slate-800 bg-slate-900/40 hover:border-slate-700'
+                    ? 'border-emerald-400 bg-emerald-950/30 shadow-lg shadow-emerald-500/20' 
+                    : 'border-teal-900/40 hover:border-cyan-400/50'
                 }`}
               >
                 <input 
@@ -271,13 +271,13 @@ export default function Dashboard({ onSearchComplete }) {
                   onChange={handleFileChange}
                 />
                 <label htmlFor="image-upload" className="w-full h-full flex flex-col justify-between items-center cursor-pointer">
-                  <div className="p-5 rounded-2xl bg-slate-800/80 border border-slate-700/50 group-hover:scale-110 group-hover:bg-violet-900/20 group-hover:border-violet-500/30 transition-all duration-300">
-                    <Camera size={32} className="text-slate-400 group-hover:text-violet-400 transition" />
+                  <div className="p-5 rounded-2xl bg-teal-950/60 border border-teal-800/50 group-hover:scale-110 group-hover:bg-emerald-950/60 group-hover:border-emerald-400/40 transition-all duration-300">
+                    <Camera size={32} className="text-teal-300 group-hover:text-emerald-300 transition" />
                   </div>
                   <div className="space-y-2 mt-4">
                     <h3 className="font-bold text-lg text-slate-100">Scan Product Image</h3>
                     <p className="text-sm text-slate-400 px-4">
-                      Drag and drop your image here, or <span className="text-violet-400 font-semibold group-hover:underline">browse files</span>
+                      Drag and drop your image here, or <span className="text-emerald-400 font-semibold group-hover:underline">browse files</span>
                     </p>
                   </div>
                   
@@ -294,7 +294,7 @@ export default function Dashboard({ onSearchComplete }) {
                         }
                       }}
                       placeholder="Optional: Type product name override..."
-                      className="w-full bg-slate-950 border border-slate-800 focus:border-violet-500 rounded-xl px-4 py-2.5 text-xs outline-none text-slate-200 transition text-center placeholder-slate-600"
+                      className="w-full bg-slate-950/80 border border-teal-900/50 focus:border-emerald-400 rounded-xl px-4 py-2.5 text-xs outline-none text-slate-200 transition text-center placeholder-slate-500"
                     />
                   </div>
 
@@ -303,10 +303,10 @@ export default function Dashboard({ onSearchComplete }) {
               </div>
 
               {/* URL Input Card */}
-              <div className="rounded-3xl border border-slate-800 bg-slate-900/40 p-8 flex flex-col justify-between min-h-[300px]">
+              <div className="rounded-3xl border border-teal-900/40 glass-card p-8 flex flex-col justify-between min-h-[300px]">
                 <div className="flex flex-col items-center text-center">
-                  <div className="p-5 rounded-2xl bg-slate-800/80 border border-slate-700/50">
-                    <LinkIcon size={32} className="text-slate-400" />
+                  <div className="p-5 rounded-2xl bg-teal-950/60 border border-teal-800/50">
+                    <LinkIcon size={32} className="text-cyan-300" />
                   </div>
                   <h3 className="font-bold text-lg text-slate-100 mt-4">Paste Product Link</h3>
                   <p className="text-sm text-slate-400 mt-2 px-2">
@@ -321,11 +321,11 @@ export default function Dashboard({ onSearchComplete }) {
                       value={urlInput}
                       onChange={(e) => setUrlInput(e.target.value)}
                       placeholder="https://www.amazon.in/dp/..."
-                      className="w-full bg-slate-950 border border-slate-800 focus:border-violet-500 focus:ring-1 focus:ring-violet-500 rounded-xl px-4 py-3.5 pr-12 text-sm text-slate-200 placeholder-slate-600 outline-none transition"
+                      className="w-full bg-slate-950/80 border border-teal-900/50 focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 rounded-xl px-4 py-3.5 pr-12 text-sm text-slate-200 placeholder-slate-500 outline-none transition"
                     />
                     <button 
                       type="submit"
-                      className="absolute right-2.5 top-2.5 p-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white transition-all shadow-md shadow-violet-600/10"
+                      className="absolute right-2.5 top-2.5 p-2 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 transition-all shadow-md shadow-emerald-500/20"
                     >
                       <Search size={16} />
                     </button>
@@ -336,18 +336,18 @@ export default function Dashboard({ onSearchComplete }) {
 
             {/* Quick Demo Search section */}
             <div className="space-y-4 pt-6">
-              <h4 className="text-xs font-semibold text-slate-500 tracking-widest uppercase">Quick Demo Searches</h4>
+              <h4 className="text-xs font-semibold text-teal-400/80 tracking-widest uppercase">Quick Demo Searches</h4>
               <div className="flex flex-wrap justify-center gap-3">
                 {[
-                  { name: "iPhone 15 Pro", keyword: "iphone", color: "from-slate-700 to-slate-900" },
-                  { name: "Sony WH-1000XM5", keyword: "sony", color: "from-blue-900 to-slate-900" },
-                  { name: "Adidas Running Shoes", keyword: "adidas", color: "from-emerald-950 to-slate-900" },
-                  { name: "Nescafe Gold Coffee", keyword: "coffee", color: "from-amber-950 to-slate-900" }
+                  { name: "iPhone 15 Pro", keyword: "iphone", color: "from-emerald-400 to-teal-500" },
+                  { name: "Sony WH-1000XM5", keyword: "sony", color: "from-cyan-400 to-sky-500" },
+                  { name: "Adidas Running Shoes", keyword: "adidas", color: "from-teal-400 to-emerald-500" },
+                  { name: "Nescafe Gold Coffee", keyword: "coffee", color: "from-amber-400 to-orange-500" }
                 ].map(demo => (
                   <button
                     key={demo.name}
                     onClick={() => runDemoSearch(demo.keyword)}
-                    className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 transition-all text-slate-300 shadow-sm`}
+                    className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold glass-card hover:border-emerald-400/50 transition-all text-slate-200 shadow-sm"
                   >
                     <div className={`h-2.5 w-2.5 rounded-full bg-gradient-to-tr ${demo.color}`} />
                     {demo.name}
@@ -369,16 +369,16 @@ export default function Dashboard({ onSearchComplete }) {
               <motion.div 
                 animate={{ rotate: 360 }}
                 transition={{ repeat: Infinity, duration: 4, ease: 'linear' }}
-                className="absolute inset-0 rounded-full border-2 border-dashed border-violet-500/30"
+                className="absolute inset-0 rounded-full border-2 border-dashed border-cyan-400/40"
               />
               <motion.div 
                 animate={{ scale: [1, 1.1, 1] }}
                 transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
-                className="h-20 w-20 rounded-full bg-gradient-to-tr from-violet-600 to-fuchsia-500 flex items-center justify-center shadow-2xl shadow-violet-500/40 relative z-10"
+                className="h-20 w-20 rounded-full bg-gradient-to-tr from-emerald-500 to-cyan-400 flex items-center justify-center shadow-2xl shadow-emerald-500/40 relative z-10"
               >
-                <Upload className="text-white h-8 w-8 animate-pulse" />
+                <Upload className="text-slate-950 h-8 w-8 animate-pulse" />
               </motion.div>
-              <div className="absolute inset-0 rounded-full bg-violet-500/10 blur-xl animate-pulse" />
+              <div className="absolute inset-0 rounded-full bg-emerald-400/15 blur-xl animate-pulse" />
             </div>
 
             {/* Step text animation */}
@@ -392,7 +392,7 @@ export default function Dashboard({ onSearchComplete }) {
                     animate={{ y: 0, opacity: 1 }}
                     exit={{ y: -20, opacity: 0 }}
                     transition={{ duration: 0.3 }}
-                    className="text-xs text-violet-400 font-semibold"
+                    className="text-xs text-cyan-300 font-semibold"
                   >
                     {loadingSteps[loadingStep]}
                   </motion.p>
@@ -403,7 +403,7 @@ export default function Dashboard({ onSearchComplete }) {
                   initial={{ width: 0 }}
                   animate={{ width: `${((loadingStep + 1) / loadingSteps.length) * 100}%` }}
                   transition={{ duration: 0.5 }}
-                  className="h-full bg-gradient-to-r from-violet-500 to-fuchsia-500"
+                  className="h-full bg-gradient-to-r from-emerald-400 to-cyan-400"
                 />
               </div>
             </div>

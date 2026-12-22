@@ -75,9 +75,9 @@ export default function Auth({ onAuthSuccess }) {
                 value={name}
                 onChange={e => setName(e.target.value)}
                 placeholder="Full Name"
-                className="w-full bg-slate-950 border border-slate-850 focus:border-violet-500 rounded-xl px-4 py-3 pl-10 text-xs text-slate-200 placeholder-slate-600 outline-none transition"
+                className="w-full bg-slate-950/80 border border-teal-900/50 focus:border-emerald-400 rounded-xl px-4 py-3 pl-10 text-xs text-slate-200 placeholder-slate-500 outline-none transition"
               />
-              <User className="absolute left-3.5 top-3.5 text-slate-600" size={14} />
+              <User className="absolute left-3.5 top-3.5 text-teal-500/70" size={14} />
             </div>
           )}
 
@@ -87,10 +87,10 @@ export default function Auth({ onAuthSuccess }) {
               value={email}
               onChange={e => setEmail(e.target.value)}
               placeholder="Email Address"
-              className="w-full bg-slate-950 border border-slate-850 focus:border-violet-500 rounded-xl px-4 py-3 pl-10 text-xs text-slate-200 placeholder-slate-600 outline-none transition"
+              className="w-full bg-slate-950/80 border border-teal-900/50 focus:border-emerald-400 rounded-xl px-4 py-3 pl-10 text-xs text-slate-200 placeholder-slate-500 outline-none transition"
               required
             />
-            <Mail className="absolute left-3.5 top-3.5 text-slate-600" size={14} />
+            <Mail className="absolute left-3.5 top-3.5 text-teal-500/70" size={14} />
           </div>
 
           <div className="relative">
@@ -99,16 +99,16 @@ export default function Auth({ onAuthSuccess }) {
               value={password}
               onChange={e => setPassword(e.target.value)}
               placeholder="Password"
-              className="w-full bg-slate-950 border border-slate-850 focus:border-violet-500 rounded-xl px-4 py-3 pl-10 text-xs text-slate-200 placeholder-slate-600 outline-none transition"
+              className="w-full bg-slate-950/80 border border-teal-900/50 focus:border-emerald-400 rounded-xl px-4 py-3 pl-10 text-xs text-slate-200 placeholder-slate-500 outline-none transition"
               required
             />
-            <Lock className="absolute left-3.5 top-3.5 text-slate-600" size={14} />
+            <Lock className="absolute left-3.5 top-3.5 text-teal-500/70" size={14} />
           </div>
 
           <button 
             type="submit" 
             disabled={loading}
-            className="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-bold text-white transition-all shadow-lg shadow-violet-600/10 flex items-center justify-center gap-1.5"
+            className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-xs font-extrabold text-slate-950 transition-all shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1.5"
           >
             {loading ? (
               <span className="animate-spin rounded-full h-3.5 w-3.5 border-t-2 border-slate-100"></span>
@@ -145,7 +145,7 @@ export default function Auth({ onAuthSuccess }) {
           {isLogin ? "New to PriceVision? " : "Already have an account? "}
           <button 
             onClick={() => setIsLogin(!isLogin)} 
-            className="text-violet-400 font-bold hover:underline"
+            className="text-cyan-400 font-bold hover:underline"
           >
             {isLogin ? "Sign Up" : "Sign In"}
           </button>

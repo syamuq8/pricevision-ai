@@ -65,7 +65,7 @@ export default function Admin() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
-        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-violet-500"></div>
+        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-emerald-400"></div>
       </div>
     );
   }
@@ -75,7 +75,7 @@ export default function Admin() {
       {/* Page Header */}
       <div className="border-b border-slate-800 pb-5">
         <h2 className="text-2xl font-black text-slate-100 flex items-center gap-2">
-          <ShieldAlert className="text-violet-400" size={24} />
+          <ShieldAlert className="text-emerald-400" size={24} />
           Admin Control Center
         </h2>
         <p className="text-xs text-slate-400 mt-1">Platform analytics, users, and affiliate tag management</p>
@@ -122,7 +122,7 @@ export default function Admin() {
         {/* Users list (span 2) */}
         <div className="md:col-span-2 space-y-4">
           <h3 className="font-extrabold text-slate-200 text-sm tracking-wider uppercase flex items-center gap-2">
-            <Users size={16} className="text-violet-400" /> Platform Registered Users
+            <Users size={16} className="text-cyan-400" /> Platform Registered Users
           </h3>
           <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/10">
             <table className="w-full text-left text-xs border-collapse">
@@ -143,7 +143,7 @@ export default function Admin() {
                     <td className="p-3 text-slate-400">{new Date(u.created_at).toLocaleDateString()}</td>
                     <td className="p-3 text-right">
                       <span className={`px-2 py-0.5 rounded font-bold ${
-                        u.is_admin ? 'bg-violet-900/40 text-violet-400' : 'bg-slate-800 text-slate-500'
+                        u.is_admin ? 'bg-emerald-900/40 text-emerald-300 border border-emerald-500/30' : 'bg-slate-800 text-slate-500'
                       }`}>
                         {u.is_admin ? 'Admin' : 'User'}
                       </span>
@@ -158,15 +158,15 @@ export default function Admin() {
         {/* Affiliate Links Management */}
         <div className="space-y-4">
           <h3 className="font-extrabold text-slate-200 text-sm tracking-wider uppercase flex items-center gap-2">
-            <Settings size={16} className="text-violet-400" /> Affiliate Configs
+            <Settings size={16} className="text-cyan-400" /> Affiliate Configs
           </h3>
-          <form onSubmit={handleUpdateAffiliate} className="p-5 rounded-2xl bg-slate-900/30 border border-slate-850 space-y-4">
+          <form onSubmit={handleUpdateAffiliate} className="p-5 rounded-2xl glass-card space-y-4">
             <div>
               <label className="text-[10px] font-bold text-slate-500 uppercase block mb-1">E-commerce Store</label>
               <select 
                 value={affsite}
                 onChange={e => setAffsite(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 focus:border-violet-500 rounded-lg px-3 py-2 text-xs outline-none text-slate-200"
+                className="w-full bg-slate-950/80 border border-teal-900/50 focus:border-emerald-400 rounded-lg px-3 py-2 text-xs outline-none text-slate-200"
               >
                 <option value="Amazon">Amazon</option>
                 <option value="Flipkart">Flipkart</option>
@@ -182,13 +182,13 @@ export default function Admin() {
                 type="text" 
                 value={afftag}
                 onChange={e => setAfftag(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 focus:border-violet-500 rounded-lg px-3 py-2 text-xs outline-none text-slate-200"
+                className="w-full bg-slate-950/80 border border-teal-900/50 focus:border-emerald-400 rounded-lg px-3 py-2 text-xs outline-none text-slate-200"
               />
             </div>
 
             <button 
               type="submit"
-              className="w-full py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-bold text-white transition shadow shadow-violet-600/10"
+              className="w-full py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-xs font-extrabold text-slate-950 transition shadow shadow-emerald-500/20"
             >
               Update Settings
             </button>
@@ -200,7 +200,7 @@ export default function Admin() {
       {/* Recent Searches */}
       <div className="space-y-4">
         <h3 className="font-extrabold text-slate-200 text-sm tracking-wider uppercase flex items-center gap-2">
-          <Search size={16} className="text-violet-400" /> Recent Search Queries
+          <Search size={16} className="text-cyan-400" /> Recent Search Queries
         </h3>
         <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-900/10">
           <table className="w-full text-left text-xs border-collapse">

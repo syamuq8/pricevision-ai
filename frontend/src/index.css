@@ -3,29 +3,61 @@
 @import 'tailwindcss/utilities';
 
 :root {
-  /* Default Dark Theme Variables (Original Colors) */
-  --bg-primary: #020617;        /* slate-950 */
-  --text-primary: #f1f5f9;      /* slate-100 */
-  --border-color: rgba(255, 255, 255, 0.08);
-  --glass-bg: rgba(15, 23, 42, 0.45);
-  --glass-card-bg: rgba(30, 41, 59, 0.4);
-  --glass-card-hover: rgba(30, 41, 59, 0.6);
-  --gradient-bg: linear-gradient(to bottom, rgba(15, 23, 42, 0.50), rgba(15, 23, 42, 0.75)), url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1920&q=80');
-  --scroll-track: rgba(15, 23, 42, 0.5);
-  --scroll-thumb: rgba(139, 92, 246, 0.3);
+  /* Aurora Emerald & Electric Cyan Dark Theme */
+  --bg-primary: #03080b;
+  --text-primary: #ecfeff;
+  --border-color: rgba(45, 212, 191, 0.14);
+  --glass-bg: rgba(5, 16, 20, 0.72);
+  --glass-card-bg: rgba(8, 22, 27, 0.66);
+  --glass-card-hover: rgba(11, 32, 38, 0.85);
+  --gradient-bg:
+    radial-gradient(ellipse 80% 55% at 15% 12%, rgba(16, 185, 129, 0.22), transparent 62%),
+    radial-gradient(ellipse 70% 50% at 88% 18%, rgba(6, 182, 212, 0.20), transparent 60%),
+    radial-gradient(ellipse 65% 60% at 55% 92%, rgba(13, 148, 136, 0.18), transparent 62%),
+    linear-gradient(160deg, #020709 0%, #041014 48%, #030a0e 100%);
+  --grid-color: rgba(34, 211, 238, 0.045);
+  --scroll-track: rgba(5, 16, 20, 0.7);
+  --scroll-thumb: rgba(16, 185, 129, 0.35);
 }
 
 .light {
-  /* Light Theme Variables */
-  --bg-primary: #f8fafc;        /* slate-50 */
-  --text-primary: #0f172a;      /* slate-900 */
-  --border-color: rgba(0, 0, 0, 0.06);
-  --glass-bg: rgba(255, 255, 255, 0.7);
-  --glass-card-bg: rgba(255, 255, 255, 0.75);
-  --glass-card-hover: rgba(255, 255, 255, 0.95);
-  --gradient-bg: linear-gradient(135deg, #ffffff 0%, #f8fafc 50%, #eff6ff 100%);
-  --scroll-track: rgba(241, 245, 249, 0.5);
-  --scroll-thumb: rgba(139, 92, 246, 0.15);
+  /* Frost Mint & Sky Aurora Light Theme */
+  --bg-primary: #f0fdfa;
+  --text-primary: #042f2e;
+  --border-color: rgba(13, 148, 136, 0.14);
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-card-bg: rgba(255, 255, 255, 0.82);
+  --glass-card-hover: rgba(255, 255, 255, 0.96);
+  --gradient-bg:
+    radial-gradient(ellipse 75% 55% at 12% 10%, rgba(16, 185, 129, 0.18), transparent 62%),
+    radial-gradient(ellipse 70% 50% at 88% 14%, rgba(14, 165, 233, 0.18), transparent 60%),
+    radial-gradient(ellipse 60% 55% at 50% 92%, rgba(20, 184, 166, 0.14), transparent 62%),
+    linear-gradient(145deg, #ecfdf5 0%, #f0fdfa 52%, #e0f2fe 100%);
+  --grid-color: rgba(13, 148, 136, 0.055);
+  --scroll-track: rgba(204, 251, 241, 0.45);
+  --scroll-thumb: rgba(13, 148, 136, 0.25);
+}
+
+@keyframes auroraShift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(2.5%, -2%, 0) scale(1.06);
+    opacity: 0.95;
+  }
+}
+
+@keyframes auroraShiftReverse {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1.04);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translate3d(-2.5%, 2%, 0) scale(1);
+    opacity: 0.88;
+  }
 }
 
 @layer base {
@@ -37,39 +69,68 @@
   }
 }
 
-/* Glassmorphism Styles mapped to theme variables */
+/* Complete Animated Aurora + Subtle Cyber Grid Backdrop */
+.theme-backdrop {
+  position: relative;
+  background: var(--gradient-bg);
+  background-attachment: fixed;
+}
+
+.theme-backdrop::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(var(--grid-color) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, black 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 45%, black 35%, transparent 100%);
+}
+
+.aurora-orb-one {
+  animation: auroraShift 16s ease-in-out infinite;
+}
+
+.aurora-orb-two {
+  animation: auroraShiftReverse 20s ease-in-out infinite;
+}
+
+/* Glassmorphism Styles mapped to Aurora Emerald & Cyan theme */
 .glass-panel {
   background: var(--glass-bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--border-color);
-  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.03);
+  box-shadow: 0 18px 42px -18px rgba(0, 0, 0, 0.38);
 }
 
 .glass-panel-light {
   background: var(--glass-card-bg);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--border-color);
 }
 
 .glass-card {
   background: var(--glass-card-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border-color);
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 4px 20px -5px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 8px 28px -10px rgba(0, 0, 0, 0.28);
 }
 
 .glass-card:hover {
   background: var(--glass-card-hover);
-  border-color: rgba(139, 92, 246, 0.2);
-  box-shadow: 0 12px 35px -10px rgba(139, 92, 246, 0.12);
-  transform: translateY(-1px);
+  border-color: rgba(34, 211, 238, 0.38);
+  box-shadow: 0 14px 36px -10px rgba(16, 185, 129, 0.22);
+  transform: translateY(-2px);
 }
 
-/* Gradient background mapping */
+/* Backwards compatible gradient-bg class */
 .gradient-bg {
   background: var(--gradient-bg);
   background-size: cover;
@@ -93,48 +154,52 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(139, 92, 246, 0.45);
+  background: rgba(34, 211, 238, 0.5);
 }
 
-/* 
- * Robust Light-mode class overrides to automatically theme 
- * hardcoded dark-mode styling classes in existing components.
- */
+/* Light-mode overrides for theme-consistent rendering across all views */
 .light .text-slate-100,
 .light .text-slate-200,
 .light .text-slate-300 {
-  color: #1e293b !important; /* slate-800 */
+  color: #0f172a !important;
 }
 
 .light .text-slate-400 {
-  color: #475569 !important; /* slate-600 */
+  color: #334155 !important;
 }
 
 .light .text-slate-500 {
-  color: #64748b !important; /* slate-500 */
+  color: #475569 !important;
+}
+
+.light .text-emerald-300,
+.light .text-cyan-300 {
+  color: #047857 !important;
 }
 
 .light .border-slate-800,
 .light .border-slate-850,
 .light .border-slate-900,
 .light .border-slate-800\/60,
-.light .border-slate-800\/80 {
-  border-color: #e2e8f0 !important; /* slate-200 */
+.light .border-slate-800\/80,
+.light .border-teal-900\/40,
+.light .border-teal-950\/50 {
+  border-color: rgba(13, 148, 136, 0.18) !important;
 }
 
 .light .bg-slate-900,
 .light .bg-slate-950 {
-  background-color: #f1f5f9 !important; /* slate-100 */
+  background-color: rgba(255, 255, 255, 0.85) !important;
 }
 
-.light .bg-slate-900\/30 {
-  background-color: rgba(255, 255, 255, 0.6) !important;
+.light .bg-slate-900\/30,
+.light .bg-slate-900\/40,
+.light .bg-teal-950\/20 {
+  background-color: rgba(255, 255, 255, 0.72) !important;
 }
 
-.light .bg-slate-900\/50 {
-  background-color: rgba(241, 245, 249, 0.45) !important;
-}
-
-.light .bg-slate-950\/50 {
-  background-color: rgba(241, 245, 249, 0.5) !important;
+.light .bg-slate-900\/50,
+.light .bg-slate-950\/50,
+.light .bg-slate-950\/80 {
+  background-color: rgba(240, 253, 250, 0.88) !important;
 }

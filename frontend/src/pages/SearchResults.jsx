@@ -234,12 +234,12 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
             value={editQuery}
             onChange={e => setEditQuery(e.target.value)}
             placeholder="e.g. Sony WH-1000XM5 Headphones..."
-            className="flex-1 bg-slate-950 border border-slate-850 focus:border-violet-500 rounded-xl px-4 py-2.5 text-xs outline-none text-slate-200 transition"
+            className="flex-1 bg-slate-950/80 border border-teal-900/50 focus:border-emerald-400 rounded-xl px-4 py-2.5 text-xs outline-none text-slate-200 transition"
           />
           <button 
             type="submit" 
             disabled={searching}
-            className="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-bold text-white transition flex items-center gap-1.5 shrink-0"
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-xs font-extrabold text-slate-950 transition flex items-center gap-1.5 shrink-0"
           >
             {searching ? (
               <span className="animate-spin rounded-full h-3 w-3 border-t border-slate-100"></span>
@@ -259,25 +259,25 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
           rel={bestDirectUrl ? 'noreferrer' : undefined}
           onClick={(e) => { if (!bestDirectUrl) e.preventDefault(); }}
           title={bestDirectUrl ? `Open ${displayTitle} on ${sortedResults[0]?.site_name || 'store'}` : displayTitle}
-          className="group relative aspect-video md:aspect-square w-full rounded-2xl overflow-hidden bg-slate-950/50 flex items-center justify-center border border-slate-800 hover:border-violet-500/60 transition block"
+          className="group relative aspect-video md:aspect-square w-full rounded-2xl overflow-hidden bg-slate-950/50 flex items-center justify-center border border-teal-900/40 hover:border-emerald-400/60 transition block"
         >
           <img 
             src={product.image_url || "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&fit=crop"} 
             alt={displayTitle}
             className="object-cover w-full h-full group-hover:scale-105 transition duration-300"
           />
-          <span className="absolute top-3 left-3 bg-violet-600/90 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-full shadow">
+          <span className="absolute top-3 left-3 bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 text-[10px] font-black px-2.5 py-1 rounded-full shadow">
             AI Match: {Math.round((product.confidence_score || 0.85) * 100)}%
           </span>
           {bestDirectUrl && (
-            <span className="absolute bottom-3 right-3 bg-slate-950/85 border border-violet-500/40 text-violet-200 text-[10px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1 shadow">
+            <span className="absolute bottom-3 right-3 bg-slate-950/85 border border-cyan-400/40 text-cyan-200 text-[10px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-1 shadow">
               Open Product <ExternalLink size={10} />
             </span>
           )}
         </a>
         <div className="md:col-span-2 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold text-violet-400 tracking-wider uppercase">{product.category}</span>
+            <span className="text-xs font-bold text-cyan-400 tracking-wider uppercase">{product.category}</span>
             {bestDirectUrl && (
               <a
                 href={bestDirectUrl}
@@ -294,7 +294,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
               href={bestDirectUrl}
               target="_blank"
               rel="noreferrer"
-              className="group inline-flex items-center gap-2 text-2xl md:text-3xl font-extrabold text-slate-100 hover:text-violet-300 transition"
+              className="group inline-flex items-center gap-2 text-2xl md:text-3xl font-extrabold text-slate-100 hover:text-cyan-300 transition"
             >
               <span>{displayTitle}</span>
               <ExternalLink size={20} className="opacity-60 group-hover:opacity-100 shrink-0" />
@@ -335,7 +335,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
       {/* AI Recommendation Dashboard Cards */}
       <div className="space-y-4">
         <h3 className="text-lg font-extrabold text-slate-200 flex items-center gap-2">
-          <Award className="text-violet-400" size={20} />
+          <Award className="text-emerald-400" size={20} />
           PriceVision AI Smart Recommendation
         </h3>
         <div className="grid md:grid-cols-4 gap-4">
@@ -369,16 +369,16 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
             <p className="text-xl font-extrabold text-slate-100">{recommendations.fastest_delivery?.delivery_date}</p>
             <p className="text-xs text-slate-400">Via {recommendations.fastest_delivery?.site_name}: {recommendations.fastest_delivery?.reason}</p>
           </div>
-          <div className="p-5 rounded-2xl bg-violet-950/20 border border-violet-900/30 space-y-2 flex flex-col justify-between">
+          <div className="p-5 rounded-2xl bg-cyan-950/20 border border-cyan-500/25 space-y-2 flex flex-col justify-between">
             <div>
-              <span className="text-[10px] font-bold text-violet-400 tracking-wider uppercase">AI Saving Tip</span>
+              <span className="text-[10px] font-bold text-cyan-400 tracking-wider uppercase">AI Saving Tip</span>
               <p className="text-xs font-semibold text-slate-200 mt-1">{recommendations.savings_recommendation}</p>
             </div>
             {user && (
               <button 
                 onClick={() => setAlertSet(true)}
                 disabled={alertSet}
-                className="flex items-center justify-center gap-1.5 mt-2 w-full py-1.5 rounded-lg bg-violet-900/30 hover:bg-violet-950 border border-violet-800 text-[10px] font-bold text-violet-300 transition"
+                className="flex items-center justify-center gap-1.5 mt-2 w-full py-1.5 rounded-lg bg-cyan-900/30 hover:bg-cyan-950 border border-cyan-500/40 text-[10px] font-bold text-cyan-300 transition"
               >
                 <BellRing size={12} /> {alertSet ? "Price Drop Alert Active!" : "Set Price Alert"}
               </button>
@@ -392,7 +392,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-3">
           <div className="flex items-center gap-3">
             <h3 className="text-lg font-extrabold text-slate-200">Offers & Stores Comparison</h3>
-            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-violet-500/15 border border-violet-500/30 text-violet-300">
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300">
               {sortedResults.length} Platforms
             </span>
           </div>
@@ -410,8 +410,8 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                 onClick={() => setSortBy(pill.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                   sortBy === pill.id 
-                    ? 'bg-violet-600 text-white' 
-                    : 'bg-slate-900 text-slate-400 hover:text-slate-200 border border-slate-800/80'
+                    ? 'bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-bold shadow-sm shadow-emerald-500/20' 
+                    : 'bg-slate-900/70 text-slate-400 hover:text-cyan-300 border border-teal-900/40'
                 }`}
               >
                 {pill.label}
@@ -439,7 +439,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                 initial={{ opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: idx * 0.05 }}
-                className="glass-card rounded-2xl p-5 flex flex-col justify-between min-h-[290px] relative overflow-hidden cursor-pointer hover:border-violet-500/60 transition"
+                className="glass-card rounded-2xl p-5 flex flex-col justify-between min-h-[290px] relative overflow-hidden cursor-pointer hover:border-cyan-400/60 transition"
               >
                 {/* Highlight Tag */}
                 {badge && (
@@ -472,7 +472,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                       target="_blank"
                       rel="noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="font-semibold text-slate-300 hover:text-violet-300 text-xs line-clamp-2 transition"
+                      className="font-semibold text-slate-300 hover:text-cyan-300 text-xs line-clamp-2 transition"
                     >
                       {item.title}
                     </a>
@@ -523,7 +523,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                     target="_blank" 
                     rel="noreferrer"
                     onClick={(e) => e.stopPropagation()}
-                    className="flex items-center justify-center gap-1 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-[10px] font-extrabold text-white transition shadow shadow-violet-500/10"
+                    className="flex items-center justify-center gap-1 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-[10px] font-extrabold text-slate-950 transition shadow shadow-emerald-500/15"
                   >
                     <span>{item.is_live ? 'Buy Now' : 'Visit Site'}</span>
                     <ShoppingCart size={10} />
@@ -538,7 +538,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
         {additional_stores.length > 0 && (
           <div className="p-4 rounded-2xl bg-slate-900/30 border border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-400">
-              <Info size={14} className="text-violet-400 shrink-0" />
+              <Info size={14} className="text-cyan-400 shrink-0" />
               <span>Also Check Directly On Retailers</span>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -548,11 +548,11 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                   href={store.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-violet-500/40 text-xs font-semibold text-slate-200 transition"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-teal-900/40 hover:border-cyan-400/50 text-xs font-semibold text-slate-200 transition"
                 >
                   <span
                     className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: store.logo_color || '#8b5cf6' }}
+                    style={{ backgroundColor: store.logo_color || '#10b981' }}
                   />
                   <span>{store.site_name}</span>
                   <ExternalLink size={10} className="text-slate-400" />
@@ -608,7 +608,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                       target="_blank" 
                       rel="noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-violet-600/90 hover:bg-violet-600 text-xs font-bold text-white transition shadow shadow-violet-500/5"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-xs font-extrabold text-slate-950 transition shadow shadow-emerald-500/15"
                     >
                       Buy Now
                     </a>
@@ -624,7 +624,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
       {priceHistory.length > 0 && (
         <div className="space-y-4">
           <h3 className="text-lg font-extrabold text-slate-200 flex items-center gap-2">
-            <TrendingDown className="text-violet-400" size={20} />
+            <TrendingDown className="text-cyan-400" size={20} />
             Price History Chart (30 Days)
           </h3>
           <div className="p-6 bg-slate-900/30 border border-slate-800 rounded-3xl">
@@ -677,7 +677,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
       {!similarLoading && similarProducts.length > 0 && (
         <div className="space-y-4">
           <h3 className="text-lg font-extrabold text-slate-200 flex items-center gap-2">
-            <Compass className="text-violet-400" size={20} />
+            <Compass className="text-emerald-400" size={20} />
             Similar Product Recommendations
           </h3>
           <div className="grid sm:grid-cols-3 gap-5">
@@ -693,18 +693,18 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                     runSimilarSearch(item.title);
                   }
                 }}
-                className="p-5 rounded-2xl bg-slate-900/20 border border-slate-800 hover:border-violet-500/60 hover:bg-slate-900/40 cursor-pointer flex flex-col justify-between min-h-[220px] transition group"
+                className="p-5 rounded-2xl glass-card hover:border-cyan-400/60 cursor-pointer flex flex-col justify-between min-h-[220px] transition group"
               >
                 <div>
-                  <span className="text-[9px] font-bold text-violet-400 uppercase tracking-widest bg-violet-500/10 px-2 py-0.5 rounded border border-violet-500/25">
+                  <span className="text-[9px] font-bold text-emerald-300 uppercase tracking-widest bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-400/25">
                     {Math.round(item.match_score * 100)}% AI Match
                   </span>
-                  <h4 className="font-bold text-sm text-slate-200 group-hover:text-violet-300 mt-3 line-clamp-2 transition">{item.title}</h4>
+                  <h4 className="font-bold text-sm text-slate-200 group-hover:text-cyan-300 mt-3 line-clamp-2 transition">{item.title}</h4>
                   <p className="text-xs text-slate-400 font-semibold mt-1">₹{item.price.toLocaleString()}</p>
                 </div>
-                <div className="mt-4 pt-3 border-t border-slate-800/80 flex justify-between items-center text-[10px] text-slate-500">
+                <div className="mt-4 pt-3 border-t border-teal-900/40 flex justify-between items-center text-[10px] text-slate-500">
                   <span>{item.brand} • {item.category}</span>
-                  <span className="text-violet-400 font-bold group-hover:underline">Compare Live →</span>
+                  <span className="text-cyan-400 font-bold group-hover:underline">Compare Live →</span>
                 </div>
               </div>
             ))}

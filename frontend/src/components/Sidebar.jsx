@@ -56,7 +56,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
       <div className="lg:hidden fixed top-4 left-4 z-50">
         <button 
           onClick={() => setIsOpen(!isOpen)}
-          className="p-2 rounded-lg bg-slate-900 border border-slate-800 text-slate-100 hover:bg-slate-800 transition"
+          className="p-2 rounded-lg glass-panel text-slate-100 hover:border-emerald-400/50 transition"
         >
           {isOpen ? <X size={24} /> : <Menu size={24} />}
         </button>
@@ -70,19 +70,19 @@ export default function Sidebar({ activeTab, setActiveTab }) {
             animate={{ x: 0 }}
             exit={{ x: -260 }}
             transition={{ type: 'spring', damping: 20 }}
-            className={`fixed inset-y-0 left-0 z-40 w-64 glass-panel border-r border-slate-800/80 flex flex-col justify-between py-6 px-4 ${
+            className={`fixed inset-y-0 left-0 z-40 w-64 glass-panel border-r border-teal-900/40 flex flex-col justify-between py-6 px-4 ${
               isOpen ? 'translate-x-0' : 'hidden lg:flex'
             }`}
           >
             {/* Logo Section */}
             <div>
               <div className="flex items-center gap-3 px-2 mb-8 mt-10 lg:mt-2">
-                <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-violet-600 to-fuchsia-500 flex items-center justify-center shadow-lg shadow-violet-500/20">
-                  <span className="text-white font-extrabold text-xl">PV</span>
+                <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/25">
+                  <span className="text-slate-950 font-black text-xl">PV</span>
                 </div>
                 <div>
-                  <h1 className="text-lg font-bold bg-gradient-to-r from-violet-700 to-fuchsia-600 bg-clip-text text-transparent">PriceVision AI</h1>
-                  <span className="text-[10px] text-slate-500 font-medium tracking-wider uppercase">AI Shopping Hub</span>
+                  <h1 className="text-lg font-extrabold bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 bg-clip-text text-transparent">PriceVision AI</h1>
+                  <span className="text-[10px] text-teal-400/80 font-semibold tracking-wider uppercase">Smart Price Radar</span>
                 </div>
               </div>
 
@@ -100,11 +100,11 @@ export default function Sidebar({ activeTab, setActiveTab }) {
                       }}
                       className={`w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 ${
                         isActive 
-                          ? 'bg-violet-600/90 text-white shadow-lg shadow-violet-600/15 border border-violet-500/30' 
-                          : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900 hover:border hover:border-slate-200/50'
+                          ? 'bg-gradient-to-r from-emerald-600/90 to-teal-600/90 text-white shadow-lg shadow-emerald-500/20 border border-emerald-400/40' 
+                          : 'text-slate-400 hover:bg-teal-950/40 hover:text-cyan-300 border border-transparent hover:border-teal-800/40'
                       }`}
                     >
-                      <Icon size={18} className={isActive ? 'text-white' : 'text-slate-400 group-hover:text-slate-900'} />
+                      <Icon size={18} className={isActive ? 'text-white' : 'text-teal-400/70'} />
                       {item.label}
                     </button>
                   );
@@ -119,7 +119,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
                 <div className="relative">
                   <button 
                     onClick={() => setShowNotifications(!showNotifications)}
-                    className="w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition"
+                    className="w-full flex items-center justify-between px-4 py-3 rounded-xl text-sm font-semibold text-slate-400 hover:bg-teal-950/40 hover:text-cyan-300 transition"
                   >
                     <div className="flex items-center gap-3.5">
                       <Bell size={18} />
@@ -153,7 +153,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
                               key={n.id} 
                               onClick={() => !n.read && markAsRead(n.id)}
                               className={`p-2 rounded-lg cursor-pointer transition ${
-                                n.read ? 'bg-slate-900/30 text-slate-400' : 'bg-violet-950/20 border border-violet-900/30 text-slate-200 hover:bg-violet-950/30'
+                                n.read ? 'bg-slate-900/30 text-slate-400' : 'bg-emerald-950/30 border border-emerald-500/30 text-slate-200 hover:bg-emerald-950/40'
                               }`}
                             >
                               <p className="font-medium mb-0.5">{n.message}</p>
@@ -168,31 +168,31 @@ export default function Sidebar({ activeTab, setActiveTab }) {
               )}
 
               {/* Theme Settings & Profile details */}
-              <div className="border-t border-slate-800/80 pt-4 space-y-3.5">
+              <div className="border-t border-teal-900/40 pt-4 space-y-3.5">
                 <button
                   onClick={toggleTheme}
-                  className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:bg-slate-800/50 hover:text-slate-100 transition"
+                  className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-400 hover:bg-teal-950/40 hover:text-cyan-300 transition"
                 >
                   <div className="flex items-center gap-3.5">
-                    {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-                    <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+                    {theme === 'dark' ? <Sun size={18} className="text-amber-400" /> : <Moon size={18} className="text-teal-600" />}
+                    <span>{theme === 'dark' ? 'Light Aurora' : 'Dark Obsidian'}</span>
                   </div>
                 </button>
 
                 {user ? (
-                  <div className="flex items-center justify-between bg-slate-100/50 p-2.5 rounded-xl border border-slate-200/60">
+                  <div className="flex items-center justify-between glass-card p-2.5 rounded-xl">
                     <div className="flex items-center gap-2.5 overflow-hidden">
-                      <div className="h-8 w-8 rounded-lg bg-slate-200 flex items-center justify-center text-slate-700 font-bold border border-slate-300">
+                      <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-emerald-500/30 to-cyan-500/30 flex items-center justify-center text-emerald-300 font-bold border border-emerald-500/30">
                         {user.full_name ? user.full_name[0].toUpperCase() : user.email[0].toUpperCase()}
                       </div>
                       <div className="truncate">
-                        <p className="text-xs font-bold text-slate-800 truncate">{user.full_name || 'Guest User'}</p>
-                        <p className="text-[10px] text-slate-500 truncate">{user.email}</p>
+                        <p className="text-xs font-bold text-slate-100 truncate">{user.full_name || 'Guest User'}</p>
+                        <p className="text-[10px] text-slate-400 truncate">{user.email}</p>
                       </div>
                     </div>
                     <button 
                       onClick={logout}
-                      className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-slate-200/40 transition"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/30 transition"
                       title="Logout"
                     >
                       <LogOut size={16} />
@@ -201,7 +201,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
                 ) : (
                   <button
                     onClick={() => setActiveTab('auth')}
-                    className="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 transition shadow-lg shadow-violet-500/10"
+                    className="w-full flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-semibold text-slate-950 bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 transition shadow-lg shadow-emerald-500/20"
                   >
                     <User size={18} />
                     <span>Sign In</span>
