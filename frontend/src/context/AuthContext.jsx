@@ -9,7 +9,6 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     if (token) {
-      // Validate token and get current user details
       fetch('/api/auth/me', {
         headers: {
           'Authorization': `Bearer ${token}`
@@ -32,20 +31,24 @@ export const AuthProvider = ({ children }) => {
     }
   }, [token]);
 
-  const login = async (email, password) => {
+  const login = async (email, password, accountSyncToken = null) => {
     const res = await fetch('/api/auth/login', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({
+        email,
+        password,
+        account_sync_token: accountSyncToken || undefined,
+      }),
     });
-    
+
     if (!res.ok) {
-      const err = await res.json();
+      const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || 'Login failed');
     }
-    
+
     const data = await res.json();
     localStorage.setItem('pv_token', data.access_token);
     setToken(data.access_token);
@@ -53,23 +56,64 @@ export const AuthProvider = ({ children }) => {
     return data.user;
   };
 
-  const register = async (email, password, fullName) => {
+  const requestOtp = async (email, password, fullName, phoneNumber) => {
+    const res = await fetch('/api/auth/request-otp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        email,
+        password,
+        full_name: fullName,
+        phone_number: phoneNumber,
+      }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to send verification OTP');
+    }
+
+    return res.json();
+  };
+
+  const verifyOtp = async (email, otp, otpToken) => {
+    const res = await fetch('/api/auth/verify-otp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        email,
+        otp,
+        otp_token: otpToken,
+      }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'OTP verification failed');
+    }
+
+    return res.json();
+  };
+
+  const register = async (email, password, fullName, phoneNumber = '') => {
     const res = await fetch('/api/auth/register', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ email, password, full_name: fullName }),
+      body: JSON.stringify({ email, password, full_name: fullName, phone_number: phoneNumber }),
     });
-    
+
     if (!res.ok) {
-      const err = await res.json();
+      const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || 'Registration failed');
     }
-    
-    const data = await res.json();
-    // Auto login after registration
-    return login(email, password);
+
+    return res.json();
   };
 
   const loginWithGoogle = async (email, name) => {
@@ -80,12 +124,12 @@ export const AuthProvider = ({ children }) => {
       },
       body: JSON.stringify({ token: 'mock_google_token_' + Date.now(), email, name }),
     });
-    
+
     if (!res.ok) {
-      const err = await res.json();
+      const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || 'Google Login failed');
     }
-    
+
     const data = await res.json();
     localStorage.setItem('pv_token', data.access_token);
     setToken(data.access_token);
@@ -100,7 +144,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, loginWithGoogle, logout }}>
+    <AuthContext.Provider value={{ user, token, loading, login, requestOtp, verifyOtp, register, loginWithGoogle, logout }}>
       {children}
     </AuthContext.Provider>
   );

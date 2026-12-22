@@ -6,7 +6,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import database
 from app.config import settings
-from app.routes import auth, products, history, wishlist, notifications, admin
+from app.routes import auth, products, history, wishlist, notifications, admin, account
 
 
 @asynccontextmanager
@@ -48,6 +48,7 @@ app.include_router(history.router, prefix=settings.API_V1_STR)
 app.include_router(wishlist.router, prefix=settings.API_V1_STR)
 app.include_router(notifications.router, prefix=settings.API_V1_STR)
 app.include_router(admin.router, prefix=settings.API_V1_STR)
+app.include_router(account.router, prefix=settings.API_V1_STR)
 
 
 @app.get("/api/health")

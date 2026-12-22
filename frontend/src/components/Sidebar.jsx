@@ -2,7 +2,7 @@ import React, { useContext, useState, useEffect } from 'react';
 import { AuthContext } from '../context/AuthContext';
 import { ThemeContext } from '../context/ThemeContext';
 import { 
-  Search, Heart, History, ShieldAlert, LogOut, Sun, Moon, Bell, Menu, X, User
+  Search, Heart, History, ShieldAlert, LogOut, Sun, Moon, Bell, Menu, X, User, UserCheck
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -37,6 +37,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
 
   const navItems = [
     { id: 'search', label: 'AI Search', icon: Search },
+    { id: 'account', label: 'My Account', icon: UserCheck, authRequired: true },
     { id: 'wishlist', label: 'Wishlist', icon: Heart, authRequired: true },
     { id: 'history', label: 'Search History', icon: History, authRequired: true },
     { id: 'admin', label: 'Admin Panel', icon: ShieldAlert, adminRequired: true },
@@ -187,7 +188,7 @@ export default function Sidebar({ activeTab, setActiveTab }) {
                       </div>
                       <div className="truncate">
                         <p className="text-xs font-bold text-slate-100 truncate">{user.full_name || 'Guest User'}</p>
-                        <p className="text-[10px] text-slate-400 truncate">{user.email}</p>
+                        <p className="text-[10px] text-slate-400 truncate">{user.phone_number || user.email}</p>
                       </div>
                     </div>
                     <button 

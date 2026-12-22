@@ -7,6 +7,7 @@ import Wishlist from './pages/Wishlist';
 import History from './pages/History';
 import Admin from './pages/Admin';
 import Auth from './pages/Auth';
+import AccountHub from './pages/AccountHub';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider, ThemeContext } from './context/ThemeContext';
 
@@ -73,9 +74,15 @@ function AppContent() {
           {activeTab === 'history' && (
             <History onReRunSearch={handleSearchComplete} />
           )}
+          {activeTab === 'account' && (
+            <AccountHub
+              onReRunSearch={handleSearchComplete}
+              onStartSearch={() => setActiveTab('search')}
+            />
+          )}
           {activeTab === 'admin' && <Admin />}
           {activeTab === 'auth' && (
-            <Auth onAuthSuccess={() => setActiveTab('search')} />
+            <Auth onAuthSuccess={() => setActiveTab('account')} />
           )}
         </div>
       </main>

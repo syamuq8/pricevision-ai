@@ -31,6 +31,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
   const [showFilters, setShowFilters] = useState(false);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
+  const [orderFeedback, setOrderFeedback] = useState('');
 
   useEffect(() => {
     setEditQuery(product.product_name || product.title || '');
@@ -43,10 +44,66 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
     setAlertSet(false);
   }, [product.product_name, product.title, product.category, searchData.selected_platforms, results]);
 
+  const recordProductVisit = (offerItem) => {
+    if (!token || !offerItem?.url) return;
+    fetch('/api/account/visited', {
+      method: 'POST',
+      keepalive: true,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        product_id: product.product_id || '',
+        title: offerItem.title || displayTitle,
+        site_name: offerItem.site_name || 'Store',
+        url: offerItem.url,
+        price: offerItem.price,
+        category: product.category || '',
+        image_url: product.image_url,
+      }),
+    }).catch(() => {});
+  };
+
+  const recordOfferOrder = async (e, offerItem) => {
+    if (e) e.stopPropagation();
+    if (!user || !token) {
+      setOrderFeedback('Please sign in first to track purchases in My Orders.');
+      setTimeout(() => setOrderFeedback(''), 3500);
+      return;
+    }
+    try {
+      const res = await fetch('/api/account/orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          product_id: product.product_id || '',
+          title: offerItem.title || displayTitle,
+          site_name: offerItem.site_name,
+          price: Number(offerItem.price),
+          url: offerItem.url,
+          image_url: product.image_url,
+          quantity: 1,
+          status: 'Order Placed',
+        }),
+      });
+      if (res.ok) {
+        setOrderFeedback(`Order saved for ${offerItem.site_name}! View it anytime in My Account → Orders.`);
+        setTimeout(() => setOrderFeedback(''), 4000);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const liveOffer = results.find(r => r.is_live);
   const bestOffer = sortedResults[0] || results[0];
   const bestDirectUrl = liveOffer?.url || bestOffer?.url || '';
-  const openProductPage = (url) => {
+  const openProductPage = (url, offerItem = null) => {
+    if (offerItem) recordProductVisit(offerItem);
     if (url) window.open(url, '_blank', 'noopener,noreferrer');
   };
   const findStoreUrl = (siteName) => results.find(r => r.site_name === siteName)?.url;
@@ -482,11 +539,11 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                 key={item.site_name}
                 role="link"
                 tabIndex={0}
-                onClick={() => openProductPage(item.url)}
+                onClick={() => openProductPage(item.url, item)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    openProductPage(item.url);
+                    openProductPage(item.url, item);
                   }
                 }}
                 initial={{ opacity: 0, y: 15 }}
@@ -524,7 +581,10 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                       href={item.url}
                       target="_blank"
                       rel="noreferrer"
-                      onClick={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        recordProductVisit(item);
+                      }}
                       className="font-semibold text-slate-300 hover:text-cyan-300 text-xs line-clamp-2 transition"
                     >
                       {item.title}
@@ -560,32 +620,53 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                 </div>
 
                 {/* Card Footer: Action Buttons */}
-                <div className="grid grid-cols-2 gap-2 mt-2">
-                  <a 
-                    href={item.url} 
-                    target="_blank" 
-                    rel="noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="flex items-center justify-center gap-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700/80 text-[10px] font-bold text-slate-200 border border-slate-700/50 transition"
+                <div className="space-y-2 mt-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <a 
+                      href={item.url} 
+                      target="_blank" 
+                      rel="noreferrer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        recordProductVisit(item);
+                      }}
+                      className="flex items-center justify-center gap-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700/80 text-[10px] font-bold text-slate-200 border border-slate-700/50 transition"
+                    >
+                      <span>{item.is_live ? 'Product Page' : 'Check Store'}</span>
+                      <ExternalLink size={10} />
+                    </a>
+                    <a 
+                      href={item.url} 
+                      target="_blank" 
+                      rel="noreferrer"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        recordProductVisit(item);
+                      }}
+                      className="flex items-center justify-center gap-1 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-[10px] font-extrabold text-slate-950 transition shadow shadow-emerald-500/15"
+                    >
+                      <span>{item.is_live ? 'Buy Now' : 'Visit Site'}</span>
+                      <ShoppingCart size={10} />
+                    </a>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => recordOfferOrder(e, item)}
+                    className="w-full py-1.5 rounded-xl bg-slate-950/60 hover:bg-emerald-950/50 border border-teal-900/40 hover:border-emerald-400/50 text-[10px] font-bold text-emerald-300 transition"
                   >
-                    <span>{item.is_live ? 'Product Page' : 'Check Store'}</span>
-                    <ExternalLink size={10} />
-                  </a>
-                  <a 
-                    href={item.url} 
-                    target="_blank" 
-                    rel="noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="flex items-center justify-center gap-1 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-[10px] font-extrabold text-slate-950 transition shadow shadow-emerald-500/15"
-                  >
-                    <span>{item.is_live ? 'Buy Now' : 'Visit Site'}</span>
-                    <ShoppingCart size={10} />
-                  </a>
+                    + Save / Track Order
+                  </button>
                 </div>
               </motion.div>
             );
           })}
         </div>
+
+        {orderFeedback && (
+          <div className="p-3 rounded-2xl bg-emerald-950/40 border border-emerald-400/40 text-xs font-bold text-emerald-300 text-center">
+            {orderFeedback}
+          </div>
+        )}
 
         {/* Direct Links to Additional Retailers Without Live API/Price Scraping */}
         {additional_stores.length > 0 && (
@@ -635,7 +716,7 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
               {sortedResults.map((item) => (
                 <tr
                   key={item.site_name}
-                  onClick={() => openProductPage(item.url)}
+                  onClick={() => openProductPage(item.url, item)}
                   className="border-b border-slate-850 hover:bg-slate-900/30 transition-all cursor-pointer"
                 >
                   <td className="p-4 font-bold text-slate-200 flex items-center gap-2">
@@ -660,7 +741,10 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                       href={item.url} 
                       target="_blank" 
                       rel="noreferrer"
-                      onClick={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        recordProductVisit(item);
+                      }}
                       className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-xs font-extrabold text-slate-950 transition shadow shadow-emerald-500/15"
                     >
                       Buy Now

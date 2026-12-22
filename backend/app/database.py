@@ -44,9 +44,67 @@ def init_sqlite_db():
         id TEXT PRIMARY KEY,
         email TEXT UNIQUE NOT NULL,
         full_name TEXT,
+        phone_number TEXT DEFAULT '',
         hashed_password TEXT NOT NULL,
+        email_verified INTEGER DEFAULT 0,
         is_admin INTEGER DEFAULT 0,
         created_at TEXT
+    )
+    """)
+
+    # Safe column migration for pre-existing SQLite databases
+    existing_cols = {
+        row[1] for row in cursor.execute("PRAGMA table_info(users)").fetchall()
+    }
+    if "phone_number" not in existing_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN phone_number TEXT DEFAULT ''")
+    if "email_verified" not in existing_cols:
+        cursor.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 0")
+
+    # Pending Email OTP verification table
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS email_otps (
+        email TEXT PRIMARY KEY,
+        full_name TEXT,
+        phone_number TEXT,
+        hashed_password TEXT NOT NULL,
+        otp_hash TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        created_at TEXT
+    )
+    """)
+
+    # Visited Products table
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS visited_items (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        product_id TEXT,
+        title TEXT NOT NULL,
+        site_name TEXT NOT NULL,
+        url TEXT NOT NULL,
+        price REAL,
+        category TEXT,
+        image_url TEXT,
+        visited_at TEXT NOT NULL
+    )
+    """)
+
+    # Orders table
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS orders (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        order_number TEXT NOT NULL,
+        product_id TEXT,
+        title TEXT NOT NULL,
+        site_name TEXT NOT NULL,
+        price REAL NOT NULL,
+        quantity INTEGER DEFAULT 1,
+        status TEXT DEFAULT 'Order Placed',
+        url TEXT,
+        image_url TEXT,
+        ordered_at TEXT NOT NULL
     )
     """)
     
@@ -115,8 +173,8 @@ def init_sqlite_db():
         admin_id = str(uuid.uuid4())
         hashed_pwd = bcrypt.hash("admin123")
         cursor.execute(
-            "INSERT INTO users (id, email, full_name, hashed_password, is_admin, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (admin_id, "admin@pricevision.ai", "System Admin", hashed_pwd, 1, datetime.datetime.now().isoformat())
+            "INSERT INTO users (id, email, full_name, phone_number, hashed_password, email_verified, is_admin, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (admin_id, "admin@pricevision.ai", "System Admin", "", hashed_pwd, 1, 1, datetime.datetime.now().isoformat())
         )
         print("Default admin created: admin@pricevision.ai / admin123")
         
@@ -146,7 +204,9 @@ async def ensure_default_admin():
                 "_id": admin_id,
                 "email": "admin@pricevision.ai",
                 "full_name": "System Admin",
+                "phone_number": "",
                 "hashed_password": hashed_pwd,
+                "email_verified": True,
                 "is_admin": True,
                 "created_at": datetime.datetime.now().isoformat(),
             })
@@ -164,12 +224,16 @@ async def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
         if row:
             d = dict(row)
             d["is_admin"] = bool(d["is_admin"])
+            d["email_verified"] = bool(d.get("email_verified", 0))
+            d["phone_number"] = d.get("phone_number") or ""
             return d
         return None
     else:
         user = await mongo_db.users.find_one({"email": email})
         if user:
             user["id"] = str(user.pop("_id"))
+            user["email_verified"] = bool(user.get("email_verified", False))
+            user["phone_number"] = user.get("phone_number") or ""
         return user
 
 async def get_user_by_id(user_id: str) -> Optional[Dict[str, Any]]:
@@ -180,6 +244,8 @@ async def get_user_by_id(user_id: str) -> Optional[Dict[str, Any]]:
         if row:
             d = dict(row)
             d["is_admin"] = bool(d["is_admin"])
+            d["email_verified"] = bool(d.get("email_verified", 0))
+            d["phone_number"] = d.get("phone_number") or ""
             return d
         return None
     else:
@@ -190,19 +256,32 @@ async def get_user_by_id(user_id: str) -> Optional[Dict[str, Any]]:
             user = await mongo_db.users.find_one({"id": user_id})
         if user:
             user["id"] = str(user.pop("_id")) if "_id" in user else user.get("id")
+            user["email_verified"] = bool(user.get("email_verified", False))
+            user["phone_number"] = user.get("phone_number") or ""
             return user
         return None
 
 async def create_user(user_data: Dict[str, Any]) -> Dict[str, Any]:
     user_id = user_data.get("id") or str(uuid.uuid4())
     user_data["id"] = user_id
+    user_data["phone_number"] = user_data.get("phone_number") or ""
+    user_data["email_verified"] = bool(user_data.get("email_verified", False))
     user_data["created_at"] = user_data.get("created_at") or datetime.datetime.now().isoformat()
     
     if use_sqlite:
         conn = get_sqlite_conn()
         conn.execute(
-            "INSERT INTO users (id, email, full_name, hashed_password, is_admin, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (user_id, user_data["email"], user_data.get("full_name", ""), user_data["hashed_password"], 1 if user_data.get("is_admin") else 0, user_data["created_at"])
+            "INSERT INTO users (id, email, full_name, phone_number, hashed_password, email_verified, is_admin, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                user_id,
+                user_data["email"],
+                user_data.get("full_name", ""),
+                user_data["phone_number"],
+                user_data["hashed_password"],
+                1 if user_data["email_verified"] else 0,
+                1 if user_data.get("is_admin") else 0,
+                user_data["created_at"],
+            )
         )
         conn.commit()
         conn.close()
@@ -212,6 +291,224 @@ async def create_user(user_data: Dict[str, Any]) -> Dict[str, Any]:
         doc["_id"] = user_id
         await mongo_db.users.insert_one(doc)
         return user_data
+
+# Email OTP Operations
+async def save_email_otp(
+    email: str,
+    full_name: str,
+    phone_number: str,
+    hashed_password: str,
+    otp_hash: str,
+    expires_at: str,
+) -> None:
+    created_at = datetime.datetime.now().isoformat()
+    if use_sqlite:
+        conn = get_sqlite_conn()
+        conn.execute(
+            """INSERT INTO email_otps (email, full_name, phone_number, hashed_password, otp_hash, expires_at, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(email) DO UPDATE SET
+                 full_name=excluded.full_name,
+                 phone_number=excluded.phone_number,
+                 hashed_password=excluded.hashed_password,
+                 otp_hash=excluded.otp_hash,
+                 expires_at=excluded.expires_at,
+                 created_at=excluded.created_at""",
+            (email, full_name, phone_number, hashed_password, otp_hash, expires_at, created_at),
+        )
+        conn.commit()
+        conn.close()
+    else:
+        await mongo_db.email_otps.update_one(
+            {"_id": email},
+            {
+                "$set": {
+                    "email": email,
+                    "full_name": full_name,
+                    "phone_number": phone_number,
+                    "hashed_password": hashed_password,
+                    "otp_hash": otp_hash,
+                    "expires_at": expires_at,
+                    "created_at": created_at,
+                }
+            },
+            upsert=True,
+        )
+
+async def get_email_otp(email: str) -> Optional[Dict[str, Any]]:
+    if use_sqlite:
+        conn = get_sqlite_conn()
+        row = conn.execute("SELECT * FROM email_otps WHERE email = ?", (email,)).fetchone()
+        conn.close()
+        return dict(row) if row else None
+    else:
+        doc = await mongo_db.email_otps.find_one({"_id": email})
+        return doc
+
+async def delete_email_otp(email: str) -> None:
+    if use_sqlite:
+        conn = get_sqlite_conn()
+        conn.execute("DELETE FROM email_otps WHERE email = ?", (email,))
+        conn.commit()
+        conn.close()
+    else:
+        await mongo_db.email_otps.delete_one({"_id": email})
+
+# Visited Products Operations
+async def record_visit(user_id: str, item_data: Dict[str, Any]) -> Dict[str, Any]:
+    visit_id = str(uuid.uuid4())
+    visited_at = datetime.datetime.now().isoformat()
+    record = {
+        "id": visit_id,
+        "user_id": user_id,
+        "product_id": item_data.get("product_id") or "",
+        "title": item_data["title"],
+        "site_name": item_data["site_name"],
+        "url": item_data["url"],
+        "price": item_data.get("price"),
+        "category": item_data.get("category") or "",
+        "image_url": item_data.get("image_url"),
+        "visited_at": visited_at,
+    }
+    if use_sqlite:
+        conn = get_sqlite_conn()
+        # Avoid spamming consecutive duplicates of the exact same URL
+        conn.execute("DELETE FROM visited_items WHERE user_id = ? AND url = ?", (user_id, record["url"]))
+        conn.execute(
+            """INSERT INTO visited_items (id, user_id, product_id, title, site_name, url, price, category, image_url, visited_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                visit_id,
+                user_id,
+                record["product_id"],
+                record["title"],
+                record["site_name"],
+                record["url"],
+                record["price"],
+                record["category"],
+                record["image_url"],
+                visited_at,
+            ),
+        )
+        conn.commit()
+        conn.close()
+    else:
+        await mongo_db.visited_items.delete_many({"user_id": user_id, "url": record["url"]})
+        doc = dict(record)
+        doc["_id"] = visit_id
+        await mongo_db.visited_items.insert_one(doc)
+    return record
+
+async def get_visited_items(user_id: str, limit: int = 40) -> List[Dict[str, Any]]:
+    if use_sqlite:
+        conn = get_sqlite_conn()
+        rows = conn.execute(
+            "SELECT * FROM visited_items WHERE user_id = ? ORDER BY visited_at DESC LIMIT ?",
+            (user_id, limit),
+        ).fetchall()
+        conn.close()
+        return [dict(r) for r in rows]
+    else:
+        cursor = mongo_db.visited_items.find({"user_id": user_id}).sort("visited_at", -1).limit(limit)
+        items = []
+        async for doc in cursor:
+            doc["id"] = str(doc.pop("_id"))
+            items.append(doc)
+        return items
+
+async def delete_visited_item(user_id: str, visit_id: str) -> bool:
+    if use_sqlite:
+        conn = get_sqlite_conn()
+        cur = conn.execute("DELETE FROM visited_items WHERE user_id = ? AND id = ?", (user_id, visit_id))
+        conn.commit()
+        ok = cur.rowcount > 0
+        conn.close()
+        return ok
+    else:
+        res = await mongo_db.visited_items.delete_one({"_id": visit_id, "user_id": user_id})
+        return res.deleted_count > 0
+
+# Order Operations
+async def create_order(user_id: str, order_data: Dict[str, Any]) -> Dict[str, Any]:
+    order_id = str(uuid.uuid4())
+    ordered_at = datetime.datetime.now().isoformat()
+    order_number = f"PV-{datetime.datetime.now().strftime('%Y%m%d')}-{order_id[:6].upper()}"
+    record = {
+        "id": order_id,
+        "user_id": user_id,
+        "order_number": order_number,
+        "product_id": order_data.get("product_id") or "",
+        "title": order_data["title"],
+        "site_name": order_data["site_name"],
+        "price": float(order_data["price"]),
+        "quantity": int(order_data.get("quantity", 1)),
+        "status": order_data.get("status") or "Order Placed",
+        "url": order_data.get("url") or "",
+        "image_url": order_data.get("image_url"),
+        "ordered_at": ordered_at,
+    }
+    if use_sqlite:
+        conn = get_sqlite_conn()
+        conn.execute(
+            """INSERT INTO orders (id, user_id, order_number, product_id, title, site_name, price, quantity, status, url, image_url, ordered_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                order_id,
+                user_id,
+                order_number,
+                record["product_id"],
+                record["title"],
+                record["site_name"],
+                record["price"],
+                record["quantity"],
+                record["status"],
+                record["url"],
+                record["image_url"],
+                ordered_at,
+            ),
+        )
+        conn.commit()
+        conn.close()
+    else:
+        doc = dict(record)
+        doc["_id"] = order_id
+        await mongo_db.orders.insert_one(doc)
+    return record
+
+async def get_user_orders(user_id: str, limit: int = 40) -> List[Dict[str, Any]]:
+    if use_sqlite:
+        conn = get_sqlite_conn()
+        rows = conn.execute(
+            "SELECT * FROM orders WHERE user_id = ? ORDER BY ordered_at DESC LIMIT ?",
+            (user_id, limit),
+        ).fetchall()
+        conn.close()
+        return [dict(r) for r in rows]
+    else:
+        cursor = mongo_db.orders.find({"user_id": user_id}).sort("ordered_at", -1).limit(limit)
+        orders = []
+        async for doc in cursor:
+            doc["id"] = str(doc.pop("_id"))
+            orders.append(doc)
+        return orders
+
+async def update_order_status(user_id: str, order_id: str, status_val: str) -> bool:
+    if use_sqlite:
+        conn = get_sqlite_conn()
+        cur = conn.execute(
+            "UPDATE orders SET status = ? WHERE user_id = ? AND id = ?",
+            (status_val, user_id, order_id),
+        )
+        conn.commit()
+        ok = cur.rowcount > 0
+        conn.close()
+        return ok
+    else:
+        res = await mongo_db.orders.update_one(
+            {"_id": order_id, "user_id": user_id},
+            {"$set": {"status": status_val}},
+        )
+        return res.modified_count > 0
 
 # Search Operations
 async def save_search_record(user_id: Optional[str], query_type: str, query_val: str, results: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -440,7 +737,7 @@ async def get_price_history(site_name: str, product_key: str) -> List[Dict[str, 
 async def get_admin_users() -> List[Dict[str, Any]]:
     if use_sqlite:
         conn = get_sqlite_conn()
-        rows = conn.execute("SELECT id, email, full_name, is_admin, created_at FROM users").fetchall()
+        rows = conn.execute("SELECT id, email, full_name, phone_number, email_verified, is_admin, created_at FROM users").fetchall()
         conn.close()
         return [dict(r) for r in rows]
     else:

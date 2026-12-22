@@ -189,6 +189,93 @@ class TestPriceVisionAIBackend(unittest.IsolatedAsyncioTestCase):
         removed = await database.remove_from_wishlist(user["id"], wish["id"])
         self.assertTrue(removed)
 
+    def test_otp_signup_login_visited_orders_flow(self):
+        """Test email OTP request, verification -> account creation, login, visited list, and orders."""
+        from fastapi.testclient import TestClient
+        from app.main import app
+        client = TestClient(app)
+
+        otp_email = f"otp_user_{id(self)}@example.com"
+        req_res = client.post(
+            "/api/auth/request-otp",
+            json={
+                "email": otp_email,
+                "password": self.test_password,
+                "full_name": "Priya Sharma",
+                "phone_number": "+91 9876543210",
+            },
+        )
+        self.assertEqual(req_res.status_code, 200)
+        otp_data = req_res.json()
+        self.assertIn("otp_token", otp_data)
+        self.assertIn("preview_otp", otp_data)
+
+        # Wrong OTP must be rejected and NOT create user
+        bad_ver = client.post(
+            "/api/auth/verify-otp",
+            json={"email": otp_email, "otp": "000000", "otp_token": otp_data["otp_token"]},
+        )
+        self.assertEqual(bad_ver.status_code, 400)
+
+        # Correct OTP creates verified user with phone number
+        ok_ver = client.post(
+            "/api/auth/verify-otp",
+            json={
+                "email": otp_email,
+                "otp": otp_data["preview_otp"],
+                "otp_token": otp_data["otp_token"],
+            },
+        )
+        self.assertEqual(ok_ver.status_code, 200)
+        v_user = ok_ver.json()["user"]
+        self.assertEqual(v_user["phone_number"], "+91 9876543210")
+        self.assertTrue(v_user["email_verified"])
+
+        # Login with email ID & password
+        login_res = client.post(
+            "/api/auth/login",
+            json={"email": otp_email, "password": self.test_password},
+        )
+        self.assertEqual(login_res.status_code, 200)
+        jwt_tok = login_res.json()["access_token"]
+        hdrs = {"Authorization": f"Bearer {jwt_tok}"}
+
+        # Log visited item & order, then verify dashboard returns visited, history, orders
+        v_res = client.post(
+            "/api/account/visited",
+            headers=hdrs,
+            json={
+                "product_id": "prod_sony_wh1000xm5",
+                "title": "Sony WH-1000XM5 Headphones",
+                "site_name": "Tata Cliq",
+                "url": "https://www.tatacliq.com/sony-wh1000xm5/p-mp123",
+                "price": 23599,
+                "category": "Electronics - Audio",
+            },
+        )
+        self.assertEqual(v_res.status_code, 200)
+
+        o_res = client.post(
+            "/api/account/orders",
+            headers=hdrs,
+            json={
+                "product_id": "prod_sony_wh1000xm5",
+                "title": "Sony WH-1000XM5 Headphones",
+                "site_name": "Tata Cliq",
+                "price": 23599,
+                "url": "https://www.tatacliq.com/sony-wh1000xm5/p-mp123",
+            },
+        )
+        self.assertEqual(o_res.status_code, 200)
+
+        dash_res = client.get("/api/account/dashboard", headers=hdrs)
+        self.assertEqual(dash_res.status_code, 200)
+        dash = dash_res.json()
+        self.assertEqual(dash["user"]["phone_number"], "+91 9876543210")
+        self.assertEqual(len(dash["visited"]), 1)
+        self.assertEqual(len(dash["orders"]), 1)
+        self.assertIn("history", dash)
+
 
 if __name__ == "__main__":
     unittest.main()
