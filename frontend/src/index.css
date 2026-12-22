@@ -203,3 +203,25 @@
 .light .bg-slate-950\/80 {
   background-color: rgba(240, 253, 250, 0.88) !important;
 }
+
+/* Keep browser autofill fields legible in Dark Obsidian and Light Aurora themes */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #061418 inset !important;
+  box-shadow: 0 0 0 1000px #061418 inset !important;
+  -webkit-text-fill-color: #e2e8f0 !important;
+  caret-color: #e2e8f0 !important;
+  transition: background-color 9999s ease-out 0s;
+}
+
+.light input:-webkit-autofill,
+.light input:-webkit-autofill:hover,
+.light input:-webkit-autofill:focus,
+.light input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #f0fdfa inset !important;
+  box-shadow: 0 0 0 1000px #f0fdfa inset !important;
+  -webkit-text-fill-color: #0f172a !important;
+  caret-color: #0f172a !important;
+}

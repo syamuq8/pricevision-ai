@@ -1,7 +1,5 @@
 import datetime
-import hashlib
 import re
-import secrets
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jose import jwt, JWTError
@@ -9,25 +7,17 @@ from pydantic import BaseModel
 
 from app.config import settings
 from app.models.schemas import (
-    RequestOtpSchema,
     Token,
     UserLogin,
     UserRegister,
     UserResponse,
-    VerifyOtpSchema,
 )
-from app.services.email_service import send_otp_email
 from app.utils.security import verify_password, get_password_hash, create_access_token
 from app import database
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.API_V1_STR}/auth/login-form")
-
-
-def _hash_otp(email: str, otp_code: str) -> str:
-    payload = f"{email.strip().lower()}:{otp_code.strip()}:{settings.SECRET_KEY}"
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def _token_claims_for_user(user: dict) -> dict:
@@ -124,174 +114,91 @@ async def login_form(form_data: OAuth2PasswordRequestForm = Depends()):
     }
 
 
-@router.post("/request-otp")
-async def request_registration_otp(req: RequestOtpSchema):
-    """Validate new user details and send a 6-digit OTP to the email before account creation."""
-    email_clean = req.email.strip().lower()
-    existing = await database.get_user_by_email(email_clean)
-    if existing:
+@router.post("/register", response_model=UserResponse)
+async def register(user_in: UserRegister):
+    """Create a user account directly with unique email ID and unique phone number validation."""
+    email_clean = user_in.email.strip().lower()
+    full_name_clean = (user_in.full_name or "").strip()
+    phone_clean = (user_in.phone_number or "").strip()
+
+    if len(full_name_clean) < 2:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="A user with this email already exists. Please sign in.",
+            detail="Please enter your full name (at least 2 characters).",
         )
 
-    phone_digits = re.sub(r"\D", "", req.phone_number or "")
+    phone_digits = re.sub(r"\D", "", phone_clean)
     if len(phone_digits) < 7 or len(phone_digits) > 15:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Please enter a valid phone number (7 to 15 digits).",
         )
 
-    otp_code = f"{secrets.randbelow(900000) + 100000}"
-    otp_hash = _hash_otp(email_clean, otp_code)
-    hashed_pwd = get_password_hash(req.password)
-    expires_dt = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=10)
-
-    await database.save_email_otp(
-        email=email_clean,
-        full_name=req.full_name.strip(),
-        phone_number=req.phone_number.strip(),
-        hashed_password=hashed_pwd,
-        otp_hash=otp_hash,
-        expires_at=expires_dt.isoformat(),
-    )
-
-    # Signed stateless challenge fallback so serverless multi-container verification works seamlessly
-    otp_token = jwt.encode(
-        {
-            "purpose": "email_otp",
-            "email": email_clean,
-            "full_name": req.full_name.strip(),
-            "phone_number": req.phone_number.strip(),
-            "hashed_password": hashed_pwd,
-            "otp_hash": otp_hash,
-            "exp": expires_dt,
-        },
-        settings.SECRET_KEY,
-        algorithm=settings.ALGORITHM,
-    )
-
-    mail_res = send_otp_email(email_clean, otp_code, req.full_name.strip())
-    if not mail_res.get("sent"):
+    existing_email = await database.get_user_by_email(email_clean)
+    existing_phone = await database.get_user_by_phone(phone_clean)
+    if existing_email and existing_phone:
         raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=mail_res.get("error") or "Failed to send verification OTP to email.",
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You already have an account with this email ID and phone number. Please sign in.",
+        )
+    if existing_email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You already have an account with this email ID. Please sign in.",
+        )
+    if existing_phone:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You already have an account with this phone number. Please sign in.",
         )
 
-    return {
-        "message": mail_res["message"],
+    hashed_pwd = get_password_hash(user_in.password)
+    user_dict = {
         "email": email_clean,
-        "otp_token": otp_token,
-        "expires_in_seconds": 600,
-        "delivery_mode": "email",
-    }
-
-
-@router.post("/verify-otp")
-async def verify_registration_otp(req: VerifyOtpSchema):
-    """Verify the email OTP and create the verified account."""
-    email_clean = req.email.strip().lower()
-    existing = await database.get_user_by_email(email_clean)
-    if existing:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This email is already verified and registered. Please sign in.",
-        )
-
-    pending = await database.get_email_otp(email_clean)
-    candidate_data = None
-
-    if pending:
-        try:
-            exp_dt = datetime.datetime.fromisoformat(pending["expires_at"])
-            if exp_dt.tzinfo is None:
-                exp_dt = exp_dt.replace(tzinfo=datetime.timezone.utc)
-            if datetime.datetime.now(datetime.timezone.utc) <= exp_dt:
-                candidate_data = pending
-        except Exception:
-            pass
-
-    if not candidate_data and req.otp_token:
-        try:
-            decoded = jwt.decode(req.otp_token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-            if decoded.get("purpose") == "email_otp" and decoded.get("email") == email_clean:
-                candidate_data = decoded
-        except JWTError:
-            candidate_data = None
-
-    if not candidate_data:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="OTP expired or not found. Please request a new OTP.",
-        )
-
-    expected_hash = candidate_data.get("otp_hash", "")
-    actual_hash = _hash_otp(email_clean, req.otp)
-    if not secrets.compare_digest(expected_hash, actual_hash):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid OTP code. Please check and try again.",
-        )
-
-    new_user = await database.create_user({
-        "email": email_clean,
-        "full_name": candidate_data.get("full_name", ""),
-        "phone_number": candidate_data.get("phone_number", ""),
-        "hashed_password": candidate_data["hashed_password"],
+        "full_name": full_name_clean,
+        "phone_number": phone_clean,
+        "hashed_password": hashed_pwd,
         "email_verified": True,
         "is_admin": False,
-    })
-    await database.delete_email_otp(email_clean)
+    }
+
+    try:
+        new_user = await database.create_user(user_dict)
+    except ValueError as err:
+        code = str(err)
+        if code == "DUPLICATE_EMAIL":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="You already have an account with this email ID. Please sign in.",
+            )
+        if code == "DUPLICATE_PHONE":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="You already have an account with this phone number. Please sign in.",
+            )
+        raise
 
     await database.add_notification(
         user_id=new_user["id"],
-        n_type="account_verified",
-        message=f"Welcome {new_user['full_name'] or email_clean}! Your email is verified.",
+        n_type="account_created",
+        message=f"Welcome {full_name_clean or email_clean}! Your account is ready.",
     )
 
     account_sync_token = jwt.encode(
         {
-            "purpose": "verified_account_sync",
+            "purpose": "account_sync",
             "id": new_user["id"],
             "email": email_clean,
             "full_name": new_user.get("full_name", ""),
             "phone_number": new_user.get("phone_number", ""),
-            "hashed_password": candidate_data["hashed_password"],
+            "hashed_password": hashed_pwd,
             "exp": datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=20),
         },
         settings.SECRET_KEY,
         algorithm=settings.ALGORITHM,
     )
 
-    return {
-        "message": "Email verified and account created! Please sign in using your Email ID and Password.",
-        "user": UserResponse(**new_user),
-        "account_sync_token": account_sync_token,
-    }
-
-
-@router.post("/register", response_model=UserResponse)
-async def register(user_in: UserRegister):
-    email_clean = user_in.email.strip().lower()
-    user = await database.get_user_by_email(email_clean)
-    if user:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="A user with this email already exists",
-        )
-
-    hashed_pwd = get_password_hash(user_in.password)
-    user_dict = {
-        "email": email_clean,
-        "full_name": user_in.full_name,
-        "phone_number": user_in.phone_number or "",
-        "hashed_password": hashed_pwd,
-        "email_verified": True,
-        "is_admin": False,
-    }
-
-    new_user = await database.create_user(user_dict)
-    return UserResponse(**new_user)
+    return UserResponse(**new_user, account_sync_token=account_sync_token)
 
 
 @router.post("/login", response_model=Token)
@@ -299,7 +206,7 @@ async def login(user_in: UserLogin):
     email_clean = user_in.email.strip().lower()
     user = await database.get_user_by_email(email_clean)
 
-    # Restore verified account on ephemeral serverless /tmp SQLite instances when container rotated between verify & login
+    # Restore newly created account on ephemeral serverless /tmp SQLite instances when container rotated
     if not user and database.use_sqlite and user_in.account_sync_token:
         try:
             decoded = jwt.decode(
@@ -308,19 +215,22 @@ async def login(user_in: UserLogin):
                 algorithms=[settings.ALGORITHM],
             )
             if (
-                decoded.get("purpose") == "verified_account_sync"
+                decoded.get("purpose") in ("account_sync", "verified_account_sync")
                 and decoded.get("email") == email_clean
                 and verify_password(user_in.password, decoded.get("hashed_password", ""))
             ):
-                user = await database.create_user({
-                    "id": decoded.get("id"),
-                    "email": email_clean,
-                    "full_name": decoded.get("full_name", ""),
-                    "phone_number": decoded.get("phone_number", ""),
-                    "hashed_password": decoded["hashed_password"],
-                    "email_verified": True,
-                    "is_admin": False,
-                })
+                try:
+                    user = await database.create_user({
+                        "id": decoded.get("id"),
+                        "email": email_clean,
+                        "full_name": decoded.get("full_name", ""),
+                        "phone_number": decoded.get("phone_number", ""),
+                        "hashed_password": decoded["hashed_password"],
+                        "email_verified": True,
+                        "is_admin": False,
+                    })
+                except ValueError:
+                    user = await database.get_user_by_email(email_clean)
         except JWTError:
             user = None
 

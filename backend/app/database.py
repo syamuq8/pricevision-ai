@@ -2,6 +2,7 @@ import asyncio
 from contextlib import contextmanager
 import os
 import random
+import re
 import sqlite3
 import json
 import uuid
@@ -85,6 +86,8 @@ def init_sqlite_db():
         }
         if "phone_number" not in existing_cols:
             cursor.execute("ALTER TABLE users ADD COLUMN phone_number TEXT DEFAULT ''")
+        if "phone_key" not in existing_cols:
+            cursor.execute("ALTER TABLE users ADD COLUMN phone_key TEXT DEFAULT ''")
         if "email_verified" not in existing_cols:
             cursor.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 0")
 
@@ -239,82 +242,147 @@ async def ensure_default_admin():
 
 # --- Unified Database Helper Functions ---
 
+def normalize_phone_key(phone_number: Optional[str]) -> str:
+    """Normalize phone numbers to comparable digits (last 10 digits when country code is included)."""
+    digits = re.sub(r"\D", "", str(phone_number or ""))
+    if not digits:
+        return ""
+    return digits[-10:] if len(digits) >= 10 else digits
+
+
+def _sqlite_row_to_user(row: sqlite3.Row) -> Dict[str, Any]:
+    d = dict(row)
+    d["is_admin"] = bool(d["is_admin"])
+    d["email_verified"] = bool(d.get("email_verified", 0))
+    d["phone_number"] = d.get("phone_number") or ""
+    return d
+
+
+def _mongo_doc_to_user(user: Dict[str, Any]) -> Dict[str, Any]:
+    doc = dict(user)
+    if "_id" in doc:
+        doc["id"] = str(doc.pop("_id"))
+    doc["is_admin"] = bool(doc.get("is_admin", False))
+    doc["email_verified"] = bool(doc.get("email_verified", False))
+    doc["phone_number"] = doc.get("phone_number") or ""
+    return doc
+
+
 # User Operations
 async def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
+    email_clean = (email or "").strip().lower()
+    if not email_clean:
+        return None
     if use_sqlite:
-        conn = get_sqlite_conn()
-        row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
-        conn.close()
-        if row:
-            d = dict(row)
-            d["is_admin"] = bool(d["is_admin"])
-            d["email_verified"] = bool(d.get("email_verified", 0))
-            d["phone_number"] = d.get("phone_number") or ""
-            return d
+        with _sqlite_conn() as conn:
+            row = conn.execute(
+                "SELECT * FROM users WHERE LOWER(email) = ?",
+                (email_clean,),
+            ).fetchone()
+            return _sqlite_row_to_user(row) if row else None
+    else:
+        user = await mongo_db.users.find_one({"email": email_clean})
+        return _mongo_doc_to_user(user) if user else None
+
+
+async def get_user_by_phone(phone_number: str) -> Optional[Dict[str, Any]]:
+    target_key = normalize_phone_key(phone_number)
+    if not target_key:
+        return None
+    if use_sqlite:
+        with _sqlite_conn() as conn:
+            rows = conn.execute(
+                "SELECT * FROM users WHERE phone_number IS NOT NULL AND TRIM(phone_number) != ''"
+            ).fetchall()
+            for row in rows:
+                if normalize_phone_key(row["phone_number"]) == target_key:
+                    return _sqlite_row_to_user(row)
         return None
     else:
-        user = await mongo_db.users.find_one({"email": email})
+        user = await mongo_db.users.find_one({"phone_key": target_key})
         if user:
-            user["id"] = str(user.pop("_id"))
-            user["email_verified"] = bool(user.get("email_verified", False))
-            user["phone_number"] = user.get("phone_number") or ""
-        return user
+            return _mongo_doc_to_user(user)
+        cursor = mongo_db.users.find({"phone_number": {"$nin": ["", None]}})
+        async for doc in cursor:
+            if normalize_phone_key(doc.get("phone_number", "")) == target_key:
+                return _mongo_doc_to_user(doc)
+        return None
+
 
 async def get_user_by_id(user_id: str) -> Optional[Dict[str, Any]]:
     if use_sqlite:
-        conn = get_sqlite_conn()
-        row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
-        conn.close()
-        if row:
-            d = dict(row)
-            d["is_admin"] = bool(d["is_admin"])
-            d["email_verified"] = bool(d.get("email_verified", 0))
-            d["phone_number"] = d.get("phone_number") or ""
-            return d
-        return None
+        with _sqlite_conn() as conn:
+            row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+            return _sqlite_row_to_user(row) if row else None
     else:
         from bson import ObjectId
         try:
             user = await mongo_db.users.find_one({"_id": ObjectId(user_id)})
-        except:
+        except Exception:
             user = await mongo_db.users.find_one({"id": user_id})
-        if user:
-            user["id"] = str(user.pop("_id")) if "_id" in user else user.get("id")
-            user["email_verified"] = bool(user.get("email_verified", False))
-            user["phone_number"] = user.get("phone_number") or ""
-            return user
-        return None
+        return _mongo_doc_to_user(user) if user else None
+
 
 async def create_user(user_data: Dict[str, Any]) -> Dict[str, Any]:
     user_id = user_data.get("id") or str(uuid.uuid4())
-    user_data["id"] = user_id
-    user_data["phone_number"] = user_data.get("phone_number") or ""
-    user_data["email_verified"] = bool(user_data.get("email_verified", False))
-    user_data["created_at"] = user_data.get("created_at") or datetime.datetime.now().isoformat()
-    
+    email_clean = (user_data.get("email") or "").strip().lower()
+    phone_clean = (user_data.get("phone_number") or "").strip()
+    phone_key = normalize_phone_key(phone_clean)
+    created_at = user_data.get("created_at") or datetime.datetime.now().isoformat()
+
+    normalized_user = {
+        "id": user_id,
+        "email": email_clean,
+        "full_name": (user_data.get("full_name") or "").strip(),
+        "phone_number": phone_clean,
+        "hashed_password": user_data["hashed_password"],
+        "email_verified": bool(user_data.get("email_verified", False)),
+        "is_admin": bool(user_data.get("is_admin", False)),
+        "created_at": created_at,
+    }
+
     if use_sqlite:
-        conn = get_sqlite_conn()
-        conn.execute(
-            "INSERT INTO users (id, email, full_name, phone_number, hashed_password, email_verified, is_admin, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                user_id,
-                user_data["email"],
-                user_data.get("full_name", ""),
-                user_data["phone_number"],
-                user_data["hashed_password"],
-                1 if user_data["email_verified"] else 0,
-                1 if user_data.get("is_admin") else 0,
-                user_data["created_at"],
-            )
-        )
-        conn.commit()
-        conn.close()
-        return user_data
+        async with _sqlite_write_lock:
+            with _sqlite_conn(commit=True) as conn:
+                if conn.execute(
+                    "SELECT 1 FROM users WHERE LOWER(email) = ?",
+                    (email_clean,),
+                ).fetchone():
+                    raise ValueError("DUPLICATE_EMAIL")
+
+                if phone_key:
+                    existing_phones = conn.execute(
+                        "SELECT phone_number FROM users WHERE phone_number IS NOT NULL AND TRIM(phone_number) != ''"
+                    ).fetchall()
+                    for row in existing_phones:
+                        if normalize_phone_key(row["phone_number"]) == phone_key:
+                            raise ValueError("DUPLICATE_PHONE")
+
+                conn.execute(
+                    "INSERT INTO users (id, email, full_name, phone_number, phone_key, hashed_password, email_verified, is_admin, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        user_id,
+                        email_clean,
+                        normalized_user["full_name"],
+                        phone_clean,
+                        phone_key,
+                        normalized_user["hashed_password"],
+                        1 if normalized_user["email_verified"] else 0,
+                        1 if normalized_user["is_admin"] else 0,
+                        created_at,
+                    ),
+                )
+        return normalized_user
     else:
-        doc = dict(user_data)
+        if await mongo_db.users.find_one({"email": email_clean}):
+            raise ValueError("DUPLICATE_EMAIL")
+        if phone_key and await get_user_by_phone(phone_clean):
+            raise ValueError("DUPLICATE_PHONE")
+        doc = dict(normalized_user)
+        doc["phone_key"] = phone_key
         doc["_id"] = user_id
         await mongo_db.users.insert_one(doc)
-        return user_data
+        return normalized_user
 
 # Email OTP Operations
 async def save_email_otp(

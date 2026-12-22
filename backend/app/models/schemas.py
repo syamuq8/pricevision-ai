@@ -5,21 +5,8 @@ from typing import List, Dict, Any, Optional
 class UserRegister(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=6)
-    full_name: Optional[str] = ""
-    phone_number: Optional[str] = ""
-
-
-class RequestOtpSchema(BaseModel):
-    email: EmailStr
-    password: str = Field(..., min_length=6)
     full_name: str = Field(..., min_length=2)
     phone_number: str = Field(..., min_length=7, max_length=20)
-
-
-class VerifyOtpSchema(BaseModel):
-    email: EmailStr
-    otp: str = Field(..., min_length=4, max_length=8)
-    otp_token: Optional[str] = None
 
 
 class UserLogin(BaseModel):
@@ -36,6 +23,7 @@ class UserResponse(BaseModel):
     email_verified: bool = False
     is_admin: bool
     created_at: str
+    account_sync_token: Optional[str] = None
 
 
 class Token(BaseModel):

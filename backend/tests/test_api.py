@@ -189,62 +189,65 @@ class TestPriceVisionAIBackend(unittest.IsolatedAsyncioTestCase):
         removed = await database.remove_from_wishlist(user["id"], wish["id"])
         self.assertTrue(removed)
 
-    def test_otp_signup_login_visited_orders_flow(self):
-        """Test real email OTP dispatch, verification -> account creation, login, visited list, and orders."""
-        from unittest.mock import patch
+    def test_direct_signup_duplicate_email_phone_and_account_hub(self):
+        """Test direct signup, duplicate email/phone rejection, login, visited list, and orders."""
         from fastapi.testclient import TestClient
         from app.main import app
         client = TestClient(app)
 
-        otp_email = f"otp_user_{id(self)}@example.com"
-        captured_otp = {}
+        reg_email = f"direct_user_{id(self)}@example.com"
+        reg_phone = "+917013639099"
 
-        def fake_send_email(to_email, otp_code, full_name=""):
-            captured_otp["email"] = to_email
-            captured_otp["otp"] = otp_code
-            return {"sent": True, "delivery_mode": "email", "message": f"Verification OTP sent to {to_email}"}
-
-        with patch("app.routes.auth.send_otp_email", side_effect=fake_send_email):
-            req_res = client.post(
-                "/api/auth/request-otp",
-                json={
-                    "email": otp_email,
-                    "password": self.test_password,
-                    "full_name": "Priya Sharma",
-                    "phone_number": "+91 9876543210",
-                },
-            )
-        self.assertEqual(req_res.status_code, 200)
-        otp_data = req_res.json()
-        self.assertIn("otp_token", otp_data)
-        self.assertNotIn("preview_otp", otp_data)
-        self.assertEqual(captured_otp["email"], otp_email)
-
-        # Wrong OTP must be rejected and NOT create user
-        bad_ver = client.post(
-            "/api/auth/verify-otp",
-            json={"email": otp_email, "otp": "000000", "otp_token": otp_data["otp_token"]},
-        )
-        self.assertEqual(bad_ver.status_code, 400)
-
-        # Correct OTP creates verified user with phone number
-        ok_ver = client.post(
-            "/api/auth/verify-otp",
+        reg_res = client.post(
+            "/api/auth/register",
             json={
-                "email": otp_email,
-                "otp": captured_otp["otp"],
-                "otp_token": otp_data["otp_token"],
+                "email": reg_email,
+                "password": self.test_password,
+                "full_name": "Priya Sharma",
+                "phone_number": reg_phone,
             },
         )
-        self.assertEqual(ok_ver.status_code, 200)
-        v_user = ok_ver.json()["user"]
-        self.assertEqual(v_user["phone_number"], "+91 9876543210")
-        self.assertTrue(v_user["email_verified"])
+        self.assertEqual(reg_res.status_code, 200)
+        v_user = reg_res.json()
+        self.assertEqual(v_user["phone_number"], reg_phone)
+        self.assertIn("account_sync_token", v_user)
+        self.assertTrue(v_user["account_sync_token"])
+
+        # Duplicate Email ID must fail and not create a second account
+        dup_email_res = client.post(
+            "/api/auth/register",
+            json={
+                "email": reg_email.upper(),
+                "password": self.test_password,
+                "full_name": "Another Person",
+                "phone_number": "9988776655",
+            },
+        )
+        self.assertEqual(dup_email_res.status_code, 400)
+        self.assertIn("already have an account", dup_email_res.json()["detail"].lower())
+
+        # Duplicate Phone Number in alternate formatting must fail and not create a second account
+        for alt_phone in ("7013639099", "+91 7013639099"):
+            dup_phone_res = client.post(
+                "/api/auth/register",
+                json={
+                    "email": f"other_{alt_phone.replace(' ', '')}_{id(self)}@example.com",
+                    "password": self.test_password,
+                    "full_name": "Second Person",
+                    "phone_number": alt_phone,
+                },
+            )
+            self.assertEqual(dup_phone_res.status_code, 400)
+            self.assertIn("already have an account", dup_phone_res.json()["detail"].lower())
 
         # Login with email ID & password
         login_res = client.post(
             "/api/auth/login",
-            json={"email": otp_email, "password": self.test_password},
+            json={
+                "email": reg_email,
+                "password": self.test_password,
+                "account_sync_token": v_user["account_sync_token"],
+            },
         )
         self.assertEqual(login_res.status_code, 200)
         jwt_tok = login_res.json()["access_token"]
@@ -281,7 +284,7 @@ class TestPriceVisionAIBackend(unittest.IsolatedAsyncioTestCase):
         dash_res = client.get("/api/account/dashboard", headers=hdrs)
         self.assertEqual(dash_res.status_code, 200)
         dash = dash_res.json()
-        self.assertEqual(dash["user"]["phone_number"], "+91 9876543210")
+        self.assertEqual(dash["user"]["phone_number"], reg_phone)
         self.assertEqual(len(dash["visited"]), 1)
         self.assertEqual(len(dash["orders"]), 1)
         self.assertIn("history", dash)

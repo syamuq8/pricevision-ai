@@ -1,9 +1,9 @@
 import React, { useState, useContext } from 'react';
 import { AuthContext } from '../context/AuthContext';
-import { User, Mail, Lock, Phone, KeyRound, CheckCircle2, ArrowLeft } from 'lucide-react';
+import { User, Mail, Lock, Phone, CheckCircle2 } from 'lucide-react';
 
 export default function Auth({ onAuthSuccess }) {
-  const { login, requestOtp, verifyOtp, loginWithGoogle } = useContext(AuthContext);
+  const { login, register, loginWithGoogle } = useContext(AuthContext);
   const [isLogin, setIsLogin] = useState(true);
 
   // Form inputs
@@ -11,12 +11,6 @@ export default function Auth({ onAuthSuccess }) {
   const [email, setEmail] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
-
-  // Email OTP verification state
-  const [otpStep, setOtpStep] = useState(false);
-  const [otpCode, setOtpCode] = useState('');
-  const [otpToken, setOtpToken] = useState('');
-  const [otpNotice, setOtpNotice] = useState('');
   const [accountSyncToken, setAccountSyncToken] = useState('');
 
   // UI feedback state
@@ -43,10 +37,15 @@ export default function Auth({ onAuthSuccess }) {
     }
   };
 
-  const handleRequestOtp = async (e) => {
-    if (e) e.preventDefault();
-    if (!name.trim() || !email.trim() || !phoneNumber.trim() || password.length < 6) {
-      setError('Please enter your Full Name, Email ID, Phone Number, and Password (min 6 characters).');
+  const handleRegisterSubmit = async (e) => {
+    e.preventDefault();
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const trimmedPhone = phoneNumber.trim();
+    const phoneDigits = trimmedPhone.replace(/\D/g, '');
+
+    if (trimmedName.length < 2 || !trimmedEmail || phoneDigits.length < 7 || phoneDigits.length > 15 || password.length < 6) {
+      setError('Please enter your Full Name, valid Email ID, Phone Number (7-15 digits), and Password (min 6 characters).');
       return;
     }
 
@@ -55,38 +54,13 @@ export default function Auth({ onAuthSuccess }) {
     setLoading(true);
 
     try {
-      const res = await requestOtp(email.trim(), password, name.trim(), phoneNumber.trim());
-      setOtpToken(res.otp_token || '');
-      setOtpNotice(res.message || `OTP sent to ${email.trim()}. Please check your Gmail inbox or Spam folder.`);
-      setOtpCode('');
-      setOtpStep(true);
-    } catch (err) {
-      setError(err.message || 'Could not send verification OTP.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleVerifyOtp = async (e) => {
-    e.preventDefault();
-    if (!otpCode.trim()) return;
-
-    setError('');
-    setLoading(true);
-
-    try {
-      const res = await verifyOtp(email.trim(), otpCode.trim(), otpToken);
-      setOtpStep(false);
-      setOtpCode('');
-      setOtpToken('');
+      const res = await register(trimmedEmail, password, trimmedName, trimmedPhone);
       setAccountSyncToken(res.account_sync_token || '');
       setPassword('');
       setIsLogin(true);
-      setSuccessMsg(
-        res.message || 'Email verified and account created! Now sign in with your Email ID and Password.'
-      );
+      setSuccessMsg('Account created successfully! Now sign in with your Email ID and Password.');
     } catch (err) {
-      setError(err.message || 'Invalid or expired OTP.');
+      setError(err.message || 'Could not create account.');
     } finally {
       setLoading(false);
     }
@@ -107,7 +81,6 @@ export default function Auth({ onAuthSuccess }) {
 
   const switchMode = (loginMode) => {
     setIsLogin(loginMode);
-    setOtpStep(false);
     setError('');
     setSuccessMsg('');
   };
@@ -144,18 +117,12 @@ export default function Auth({ onAuthSuccess }) {
         {/* Header */}
         <div className="text-center space-y-1.5">
           <h2 className="text-2xl font-black text-slate-100">
-            {isLogin
-              ? 'Sign In to PriceVision'
-              : otpStep
-              ? 'Verify Email OTP'
-              : 'Create New Account'}
+            {isLogin ? 'Sign In to PriceVision' : 'Create New Account'}
           </h2>
           <p className="text-xs text-slate-400">
             {isLogin
               ? 'Log in with your Email ID & Password to view your Visited List, Search History & Orders.'
-              : otpStep
-              ? `Enter the 6-digit OTP sent to ${email}`
-              : 'Enter your Name, Email ID, Phone Number & Password. We will verify your email with an OTP.'}
+              : 'Enter your Name, Email ID, Phone Number & Password to create your account.'}
           </p>
         </div>
 
@@ -214,9 +181,9 @@ export default function Auth({ onAuthSuccess }) {
           </form>
         )}
 
-        {/* REGISTRATION STEP 1: Name, Email, Phone Number, Password */}
-        {!isLogin && !otpStep && (
-          <form onSubmit={handleRequestOtp} className="space-y-4">
+        {/* REGISTRATION: Name, Email, Phone Number, Password -> Creates Account */}
+        {!isLogin && (
+          <form onSubmit={handleRegisterSubmit} className="space-y-4">
             <div className="relative">
               <input
                 type="text"
@@ -274,62 +241,9 @@ export default function Auth({ onAuthSuccess }) {
               {loading ? (
                 <span className="animate-spin rounded-full h-3.5 w-3.5 border-t-2 border-slate-950"></span>
               ) : (
-                <span>Send Verification OTP to Email</span>
+                <span>Create Account</span>
               )}
             </button>
-          </form>
-        )}
-
-        {/* REGISTRATION STEP 2: Verify Email OTP -> Creates Account */}
-        {!isLogin && otpStep && (
-          <form onSubmit={handleVerifyOtp} className="space-y-4">
-            <div className="p-3.5 rounded-xl bg-cyan-950/35 border border-cyan-500/35 text-xs text-cyan-200 leading-relaxed">
-              {otpNotice}
-            </div>
-
-            <div className="relative">
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                value={otpCode}
-                onChange={e => setOtpCode(e.target.value)}
-                placeholder="Enter 6-digit OTP"
-                className="w-full bg-slate-950/80 border border-teal-900/50 focus:border-emerald-400 rounded-xl px-4 py-3 pl-10 text-sm tracking-[0.25em] font-bold text-slate-100 placeholder-slate-500 outline-none transition text-center"
-                required
-              />
-              <KeyRound className="absolute left-3.5 top-3.5 text-emerald-400" size={16} />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-xs font-extrabold text-slate-950 transition-all shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1.5"
-            >
-              {loading ? (
-                <span className="animate-spin rounded-full h-3.5 w-3.5 border-t-2 border-slate-950"></span>
-              ) : (
-                <span>Verify OTP &amp; Create Account</span>
-              )}
-            </button>
-
-            <div className="flex items-center justify-between text-xs pt-1">
-              <button
-                type="button"
-                onClick={() => setOtpStep(false)}
-                className="inline-flex items-center gap-1 text-slate-400 hover:text-slate-200"
-              >
-                <ArrowLeft size={12} /> Edit Details
-              </button>
-              <button
-                type="button"
-                onClick={handleRequestOtp}
-                disabled={loading}
-                className="text-cyan-400 font-bold hover:underline"
-              >
-                Resend OTP
-              </button>
-            </div>
           </form>
         )}
 

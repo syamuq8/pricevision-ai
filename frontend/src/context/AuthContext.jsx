@@ -56,49 +56,6 @@ export const AuthProvider = ({ children }) => {
     return data.user;
   };
 
-  const requestOtp = async (email, password, fullName, phoneNumber) => {
-    const res = await fetch('/api/auth/request-otp', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        email,
-        password,
-        full_name: fullName,
-        phone_number: phoneNumber,
-      }),
-    });
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || 'Failed to send verification OTP');
-    }
-
-    return res.json();
-  };
-
-  const verifyOtp = async (email, otp, otpToken) => {
-    const res = await fetch('/api/auth/verify-otp', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        email,
-        otp,
-        otp_token: otpToken,
-      }),
-    });
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.detail || 'OTP verification failed');
-    }
-
-    return res.json();
-  };
-
   const register = async (email, password, fullName, phoneNumber = '') => {
     const res = await fetch('/api/auth/register', {
       method: 'POST',
@@ -144,7 +101,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, requestOtp, verifyOtp, register, loginWithGoogle, logout }}>
+    <AuthContext.Provider value={{ user, token, loading, login, register, loginWithGoogle, logout }}>
       {children}
     </AuthContext.Provider>
   );
