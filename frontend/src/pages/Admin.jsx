@@ -3,11 +3,12 @@ import { AuthContext } from '../context/AuthContext';
 import { ShieldAlert, Users, Search, Heart, Landmark, BarChart, Settings } from 'lucide-react';
 
 export default function Admin() {
-  const { token } = useContext(AuthContext);
+  const { token, logout } = useContext(AuthContext);
   const [analytics, setAnalytics] = useState(null);
   const [users, setUsers] = useState([]);
   const [searches, setSearches] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [adminError, setAdminError] = useState('');
   const [affsite, setAffsite] = useState('Amazon');
   const [afftag, setAfftag] = useState('pricevision-21');
   const [configMsg, setConfigMsg] = useState('');
@@ -21,17 +22,30 @@ export default function Admin() {
         fetch('/api/admin/users', { headers }),
         fetch('/api/admin/searches', { headers })
       ]);
-      
+
+      if (analyticsRes.status === 401 || usersRes.status === 401) {
+        logout();
+        setLoading(false);
+        return;
+      }
+
+      if (!analyticsRes.ok || !usersRes.ok || !searchesRes.ok) {
+        setAdminError('Admin privileges are required to view analytics.');
+        setLoading(false);
+        return;
+      }
+
       const analyticsData = await analyticsRes.json();
       const usersData = await usersRes.json();
       const searchesData = await searchesRes.json();
       
       setAnalytics(analyticsData);
-      setUsers(usersData);
-      setSearches(searchesData);
+      setUsers(Array.isArray(usersData) ? usersData : []);
+      setSearches(Array.isArray(searchesData) ? searchesData : []);
       setLoading(false);
     } catch (err) {
       console.error(err);
+      setAdminError('Failed to load admin dashboard.');
       setLoading(false);
     }
   };
@@ -66,6 +80,14 @@ export default function Admin() {
     return (
       <div className="flex items-center justify-center min-h-[50vh]">
         <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-emerald-400"></div>
+      </div>
+    );
+  }
+
+  if (adminError) {
+    return (
+      <div className="max-w-xl mx-auto py-16 px-4 text-center">
+        <div className="glass-panel p-6 rounded-2xl text-sm font-bold text-rose-400">{adminError}</div>
       </div>
     );
   }

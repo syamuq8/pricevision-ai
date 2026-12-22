@@ -6,9 +6,10 @@ import {
 } from 'lucide-react';
 
 export default function AccountHub({ onReRunSearch, onStartSearch }) {
-  const { user, token } = useContext(AuthContext);
+  const { user, token, logout } = useContext(AuthContext);
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [accountError, setAccountError] = useState('');
   const [subTab, setSubTab] = useState('all'); // 'all' | 'visited' | 'history' | 'orders'
   const [busyId, setBusyId] = useState('');
 
@@ -20,17 +21,37 @@ export default function AccountHub({ onReRunSearch, onStartSearch }) {
   const [orderUrl, setOrderUrl] = useState('');
 
   const fetchAccountData = async () => {
-    if (!token) return;
+    if (!token) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
+    setAccountError('');
     try {
       const res = await fetch('/api/account/dashboard', {
         headers: { 'Authorization': `Bearer ${token}` },
       });
-      if (res.ok) {
-        setDashboard(await res.json());
+      if (res.status === 401) {
+        logout();
+        setLoading(false);
+        return;
       }
+      if (!res.ok) {
+        setAccountError('Could not load account dashboard right now.');
+        setLoading(false);
+        return;
+      }
+      const data = await res.json();
+      setDashboard({
+        ...data,
+        visited: Array.isArray(data.visited) ? data.visited : [],
+        history: Array.isArray(data.history) ? data.history : [],
+        orders: Array.isArray(data.orders) ? data.orders : [],
+        wishlist: Array.isArray(data.wishlist) ? data.wishlist : [],
+      });
     } catch (err) {
       console.error('Failed to load account dashboard:', err);
+      setAccountError('Network error loading account information.');
     } finally {
       setLoading(false);
     }
@@ -183,13 +204,18 @@ export default function AccountHub({ onReRunSearch, onStartSearch }) {
   }
 
   const profile = dashboard?.user || user || {};
-  const visited = dashboard?.visited || [];
-  const history = dashboard?.history || [];
-  const orders = dashboard?.orders || [];
-  const wishlist = dashboard?.wishlist || [];
+  const visited = Array.isArray(dashboard?.visited) ? dashboard.visited : [];
+  const history = Array.isArray(dashboard?.history) ? dashboard.history : [];
+  const orders = Array.isArray(dashboard?.orders) ? dashboard.orders : [];
+  const wishlist = Array.isArray(dashboard?.wishlist) ? dashboard.wishlist : [];
 
   return (
     <div className="max-w-6xl mx-auto py-8 px-4 space-y-8">
+      {accountError && (
+        <div className="p-3.5 rounded-xl bg-rose-950/30 border border-rose-500/40 text-xs text-rose-300 font-semibold">
+          {accountError}
+        </div>
+      )}
       {/* User Profile Card */}
       <div className="glass-panel p-6 sm:p-8 rounded-3xl border border-teal-900/40 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-start sm:items-center gap-4">

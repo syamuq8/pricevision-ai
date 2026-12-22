@@ -3,26 +3,38 @@ import { AuthContext } from '../context/AuthContext';
 import { Heart, Trash2, ExternalLink, Share2, AlertCircle, ShoppingBag } from 'lucide-react';
 
 export default function Wishlist() {
-  const { token, user } = useContext(AuthContext);
+  const { token, user, logout } = useContext(AuthContext);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [shareSuccess, setShareSuccess] = useState(false);
 
   const fetchWishlist = () => {
-    if (!token) return;
+    if (!token) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     fetch('/api/wishlist', {
       headers: {
         'Authorization': `Bearer ${token}`
       }
     })
-    .then(res => res.json())
+    .then(async res => {
+      if (res.status === 401) {
+        logout();
+        return [];
+      }
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data) ? data : [];
+    })
     .then(data => {
       setItems(data);
       setLoading(false);
     })
     .catch(err => {
       console.error(err);
+      setItems([]);
       setLoading(false);
     });
   };

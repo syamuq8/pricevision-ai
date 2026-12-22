@@ -190,25 +190,35 @@ class TestPriceVisionAIBackend(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(removed)
 
     def test_otp_signup_login_visited_orders_flow(self):
-        """Test email OTP request, verification -> account creation, login, visited list, and orders."""
+        """Test real email OTP dispatch, verification -> account creation, login, visited list, and orders."""
+        from unittest.mock import patch
         from fastapi.testclient import TestClient
         from app.main import app
         client = TestClient(app)
 
         otp_email = f"otp_user_{id(self)}@example.com"
-        req_res = client.post(
-            "/api/auth/request-otp",
-            json={
-                "email": otp_email,
-                "password": self.test_password,
-                "full_name": "Priya Sharma",
-                "phone_number": "+91 9876543210",
-            },
-        )
+        captured_otp = {}
+
+        def fake_send_email(to_email, otp_code, full_name=""):
+            captured_otp["email"] = to_email
+            captured_otp["otp"] = otp_code
+            return {"sent": True, "delivery_mode": "email", "message": f"Verification OTP sent to {to_email}"}
+
+        with patch("app.routes.auth.send_otp_email", side_effect=fake_send_email):
+            req_res = client.post(
+                "/api/auth/request-otp",
+                json={
+                    "email": otp_email,
+                    "password": self.test_password,
+                    "full_name": "Priya Sharma",
+                    "phone_number": "+91 9876543210",
+                },
+            )
         self.assertEqual(req_res.status_code, 200)
         otp_data = req_res.json()
         self.assertIn("otp_token", otp_data)
-        self.assertIn("preview_otp", otp_data)
+        self.assertNotIn("preview_otp", otp_data)
+        self.assertEqual(captured_otp["email"], otp_email)
 
         # Wrong OTP must be rejected and NOT create user
         bad_ver = client.post(
@@ -222,7 +232,7 @@ class TestPriceVisionAIBackend(unittest.IsolatedAsyncioTestCase):
             "/api/auth/verify-otp",
             json={
                 "email": otp_email,
-                "otp": otp_data["preview_otp"],
+                "otp": captured_otp["otp"],
                 "otp_token": otp_data["otp_token"],
             },
         )

@@ -30,6 +30,34 @@ def _hash_otp(email: str, otp_code: str) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def _token_claims_for_user(user: dict) -> dict:
+    return {
+        "email": user.get("email", ""),
+        "full_name": user.get("full_name", ""),
+        "phone_number": user.get("phone_number", ""),
+        "email_verified": bool(user.get("email_verified", False)),
+        "is_admin": bool(user.get("is_admin", False)),
+    }
+
+
+async def _restore_user_from_token_payload(payload: dict, user_id: str):
+    """Restore verified session user in ephemeral serverless SQLite if container rotated."""
+    if not database.use_sqlite or not payload.get("email"):
+        return None
+    try:
+        return await database.create_user({
+            "id": user_id,
+            "email": payload["email"],
+            "full_name": payload.get("full_name", ""),
+            "phone_number": payload.get("phone_number", ""),
+            "hashed_password": "!jwt_restored_session!",
+            "email_verified": bool(payload.get("email_verified", False)),
+            "is_admin": bool(payload.get("is_admin", False)),
+        })
+    except Exception:
+        return await database.get_user_by_email(payload["email"])
+
+
 async def get_current_user(token: str = Depends(oauth2_scheme)):
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -45,6 +73,8 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
         raise credentials_exception
 
     user = await database.get_user_by_id(user_id)
+    if user is None:
+        user = await _restore_user_from_token_payload(payload, user_id)
     if user is None:
         raise credentials_exception
     return user
@@ -62,6 +92,8 @@ async def get_current_user_optional(token: str | None = Depends(oauth2_scheme_op
         if user_id is None:
             return None
         user = await database.get_user_by_id(user_id)
+        if user is None:
+            user = await _restore_user_from_token_payload(payload, user_id)
         return user
     except Exception:
         return None
@@ -84,7 +116,7 @@ async def login_form(form_data: OAuth2PasswordRequestForm = Depends()):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Incorrect email or password",
         )
-    access_token = create_access_token(user["id"])
+    access_token = create_access_token(user["id"], extra_claims=_token_claims_for_user(user))
     return {
         "access_token": access_token,
         "token_type": "bearer",
@@ -140,16 +172,19 @@ async def request_registration_otp(req: RequestOtpSchema):
     )
 
     mail_res = send_otp_email(email_clean, otp_code, req.full_name.strip())
-    resp = {
+    if not mail_res.get("sent"):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=mail_res.get("error") or "Failed to send verification OTP to email.",
+        )
+
+    return {
         "message": mail_res["message"],
         "email": email_clean,
         "otp_token": otp_token,
         "expires_in_seconds": 600,
-        "delivery_mode": mail_res["delivery_mode"],
+        "delivery_mode": "email",
     }
-    if mail_res["delivery_mode"] == "preview":
-        resp["preview_otp"] = otp_code
-    return resp
 
 
 @router.post("/verify-otp")
@@ -294,7 +329,7 @@ async def login(user_in: UserLogin):
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Incorrect email or password",
         )
-    access_token = create_access_token(user["id"])
+    access_token = create_access_token(user["id"], extra_claims=_token_claims_for_user(user))
     return {
         "access_token": access_token,
         "token_type": "bearer",
@@ -329,7 +364,7 @@ async def google_login(auth_req: GoogleAuthRequest):
         }
         user = await database.create_user(user_dict)
 
-    access_token = create_access_token(user["id"])
+    access_token = create_access_token(user["id"], extra_claims=_token_claims_for_user(user))
     return {
         "access_token": access_token,
         "token_type": "bearer",

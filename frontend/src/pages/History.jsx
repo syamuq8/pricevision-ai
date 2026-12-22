@@ -3,25 +3,37 @@ import { AuthContext } from '../context/AuthContext';
 import { History as HistoryIcon, Trash2, RefreshCw, Clock, ExternalLink } from 'lucide-react';
 
 export default function History({ onReRunSearch }) {
-  const { token } = useContext(AuthContext);
+  const { token, logout } = useContext(AuthContext);
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const fetchHistory = () => {
-    if (!token) return;
+    if (!token) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     fetch('/api/history', {
       headers: {
         'Authorization': `Bearer ${token}`
       }
     })
-    .then(res => res.json())
+    .then(async res => {
+      if (res.status === 401) {
+        logout();
+        return [];
+      }
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data) ? data : [];
+    })
     .then(data => {
       setRecords(data);
       setLoading(false);
     })
     .catch(err => {
       console.error(err);
+      setRecords([]);
       setLoading(false);
     });
   };
@@ -79,7 +91,7 @@ export default function History({ onReRunSearch }) {
         });
       }
 
-      if (res.ok) {
+      if (res?.ok) {
         const data = await res.json();
         onReRunSearch(data);
       }

@@ -1,4 +1,4 @@
-"""Email delivery utility for account verification OTP codes."""
+"""Email delivery utility for account verification OTP codes (Gmail SMTP & Resend API)."""
 
 from email.message import EmailMessage
 import smtplib
@@ -11,8 +11,9 @@ from app.config import settings
 
 def send_otp_email(to_email: str, otp_code: str, full_name: str = "") -> Dict[str, Any]:
     """
-    Send a 6-digit email verification OTP via Resend API or SMTP when configured.
-    Falls back to preview mode when mail credentials are not configured.
+    Send a 6-digit email verification OTP to the user's email inbox via Resend API or SMTP (Gmail/etc.).
+    Returns {"sent": True, "delivery_mode": "email", "message": ...} on success, or
+    {"sent": False, "delivery_mode": "unconfigured"|"error", "error": ...} on failure.
     """
     greeting = f"Hi {full_name}," if full_name else "Hi,"
     subject = f"PriceVision AI Verification Code: {otp_code}"
@@ -34,7 +35,7 @@ def send_otp_email(to_email: str, otp_code: str, full_name: str = "") -> Dict[st
     </div>
     """
 
-    # 1. Try Resend HTTPS API if configured
+    # 1. Resend HTTPS API (if RESEND_API_KEY configured)
     if settings.RESEND_API_KEY:
         try:
             sender = settings.SMTP_FROM or "PriceVision AI <onboarding@resend.dev>"
@@ -51,51 +52,70 @@ def send_otp_email(to_email: str, otp_code: str, full_name: str = "") -> Dict[st
                     "text": text_body,
                     "html": html_body,
                 },
-                timeout=8,
+                timeout=10,
             )
             if resp.status_code in (200, 201):
                 return {
                     "sent": True,
                     "delivery_mode": "email",
-                    "message": f"OTP sent to {to_email}. Check your inbox.",
+                    "message": f"Verification OTP sent to {to_email}. Check your inbox and spam folder.",
                 }
+            return {
+                "sent": False,
+                "delivery_mode": "error",
+                "error": f"Resend API rejected email ({resp.status_code}): {resp.text[:160]}",
+            }
         except Exception as exc:
-            print(f"Resend email delivery failed: {exc}")
+            return {
+                "sent": False,
+                "delivery_mode": "error",
+                "error": f"Resend email delivery failed: {exc}",
+            }
 
-    # 2. Try standard SMTP if configured (e.g. Gmail App Password / Outlook / Brevo)
-    if settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD:
+    # 2. SMTP delivery (auto-defaults to Gmail SMTP when SMTP_USER is provided without SMTP_HOST)
+    smtp_user = (settings.SMTP_USER or "").strip()
+    smtp_password = (settings.SMTP_PASSWORD or "").strip()
+    smtp_host = (settings.SMTP_HOST or "").strip()
+    if not smtp_host and smtp_user:
+        smtp_host = "smtp.gmail.com"
+    smtp_port = int(settings.SMTP_PORT or 587)
+
+    if smtp_host and smtp_user and smtp_password:
         try:
             msg = EmailMessage()
             msg["Subject"] = subject
-            msg["From"] = settings.SMTP_FROM or settings.SMTP_USER
+            msg["From"] = settings.SMTP_FROM or smtp_user
             msg["To"] = to_email
             msg.set_content(text_body)
             msg.add_alternative(html_body, subtype="html")
 
-            if int(settings.SMTP_PORT) == 465:
-                with smtplib.SMTP_SSL(settings.SMTP_HOST, 465, timeout=8) as server:
-                    server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+            if smtp_port == 465:
+                with smtplib.SMTP_SSL(smtp_host, 465, timeout=10) as server:
+                    server.login(smtp_user, smtp_password)
                     server.send_message(msg)
             else:
-                with smtplib.SMTP(settings.SMTP_HOST, int(settings.SMTP_PORT), timeout=8) as server:
+                with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as server:
                     server.starttls()
-                    server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+                    server.login(smtp_user, smtp_password)
                     server.send_message(msg)
             return {
                 "sent": True,
                 "delivery_mode": "email",
-                "message": f"OTP sent to {to_email}. Check your inbox.",
+                "message": f"Verification OTP sent to {to_email}. Check your Gmail inbox (and Spam folder).",
             }
         except Exception as exc:
-            print(f"SMTP email delivery failed: {exc}")
+            return {
+                "sent": False,
+                "delivery_mode": "error",
+                "error": f"SMTP login/send failed ({smtp_host}): {exc}",
+            }
 
-    # 3. Preview fallback when email provider credentials are not configured
-    print(f"[OTP PREVIEW] Email={to_email} OTP={otp_code}")
     return {
         "sent": False,
-        "delivery_mode": "preview",
-        "message": (
-            f"Verification OTP generated for {to_email}. "
-            "No SMTP/Resend mail key is configured on the server, so use the verification code shown below."
+        "delivery_mode": "unconfigured",
+        "error": (
+            "Real email delivery is not configured yet on the server. "
+            "Set SMTP_USER (your Gmail address) + SMTP_PASSWORD (Gmail 16-character App Password), "
+            "or RESEND_API_KEY in Vercel Environment Variables."
         ),
     }

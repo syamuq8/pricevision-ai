@@ -17,7 +17,6 @@ export default function Auth({ onAuthSuccess }) {
   const [otpCode, setOtpCode] = useState('');
   const [otpToken, setOtpToken] = useState('');
   const [otpNotice, setOtpNotice] = useState('');
-  const [previewOtp, setPreviewOtp] = useState('');
   const [accountSyncToken, setAccountSyncToken] = useState('');
 
   // UI feedback state
@@ -58,8 +57,7 @@ export default function Auth({ onAuthSuccess }) {
     try {
       const res = await requestOtp(email.trim(), password, name.trim(), phoneNumber.trim());
       setOtpToken(res.otp_token || '');
-      setOtpNotice(res.message || `OTP sent to ${email.trim()}`);
-      setPreviewOtp(res.preview_otp || '');
+      setOtpNotice(res.message || `OTP sent to ${email.trim()}. Please check your Gmail inbox or Spam folder.`);
       setOtpCode('');
       setOtpStep(true);
     } catch (err) {
@@ -80,7 +78,6 @@ export default function Auth({ onAuthSuccess }) {
       const res = await verifyOtp(email.trim(), otpCode.trim(), otpToken);
       setOtpStep(false);
       setOtpCode('');
-      setPreviewOtp('');
       setOtpToken('');
       setAccountSyncToken(res.account_sync_token || '');
       setPassword('');
@@ -286,18 +283,9 @@ export default function Auth({ onAuthSuccess }) {
         {/* REGISTRATION STEP 2: Verify Email OTP -> Creates Account */}
         {!isLogin && otpStep && (
           <form onSubmit={handleVerifyOtp} className="space-y-4">
-            <div className="p-3 rounded-xl bg-cyan-950/30 border border-cyan-500/30 text-xs text-cyan-200">
+            <div className="p-3.5 rounded-xl bg-cyan-950/35 border border-cyan-500/35 text-xs text-cyan-200 leading-relaxed">
               {otpNotice}
             </div>
-
-            {previewOtp && (
-              <div className="p-3.5 rounded-xl bg-amber-950/30 border border-amber-400/40 text-center space-y-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                  Verification Email Code (Preview)
-                </p>
-                <p className="text-2xl font-black tracking-[0.35em] text-amber-200">{previewOtp}</p>
-              </div>
-            )}
 
             <div className="relative">
               <input

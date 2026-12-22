@@ -182,34 +182,42 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
 
   // Fetch similar products & price history
   useEffect(() => {
+    if (!product?.product_id) return;
     // 1. Fetch Similar
     fetch(`/api/products/${product.product_id}/similar?category=${encodeURIComponent(product.category || '')}`)
-      .then(res => res.json())
+      .then(async res => (res.ok ? res.json() : []))
       .then(data => {
-        setSimilarProducts(data);
+        setSimilarProducts(Array.isArray(data) ? data : []);
         setSimilarLoading(false);
       })
-      .catch(() => setSimilarLoading(false));
+      .catch(() => {
+        setSimilarProducts([]);
+        setSimilarLoading(false);
+      });
 
     // 2. Fetch Price History
     fetch(`/api/products/${product.product_id}/price-history`)
-      .then(res => res.json())
-      .then(data => setPriceHistory(data))
-      .catch(err => console.error("History fetch error:", err));
+      .then(async res => (res.ok ? res.json() : []))
+      .then(data => setPriceHistory(Array.isArray(data) ? data : []))
+      .catch(err => {
+        console.error("History fetch error:", err);
+        setPriceHistory([]);
+      });
       
     // 3. Check if already in Wishlist
     if (user && token) {
       fetch('/api/wishlist', {
         headers: { 'Authorization': `Bearer ${token}` }
       })
-      .then(res => res.json())
+      .then(async res => (res.ok ? res.json() : []))
       .then(data => {
-        const exists = data.some(item => item.product_id === product.product_id);
+        const list = Array.isArray(data) ? data : [];
+        const exists = list.some(item => item.product_id === product.product_id);
         setWishlistAdded(exists);
       })
       .catch(err => console.error(err));
     }
-  }, [product.product_id, token, user]);
+  }, [product?.product_id, token, user]);
 
   // Add to Wishlist
   const handleAddToWishlist = async () => {
@@ -443,59 +451,61 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
       </div>
 
       {/* AI Recommendation Dashboard Cards */}
-      <div className="space-y-4">
-        <h3 className="text-lg font-extrabold text-slate-200 flex items-center gap-2">
-          <Award className="text-emerald-400" size={20} />
-          PriceVision AI Smart Recommendation
-        </h3>
-        <div className="grid md:grid-cols-4 gap-4">
-          <div
-            onClick={() => openProductPage(findStoreUrl(recommendations.best_value?.site_name))}
-            className={`p-5 rounded-2xl bg-emerald-950/10 border border-emerald-900/20 space-y-2 ${findStoreUrl(recommendations.best_value?.site_name) ? 'cursor-pointer hover:border-emerald-500/50 transition' : ''}`}
-          >
-            <span className="text-[10px] font-bold text-emerald-400 tracking-wider uppercase flex items-center gap-1">
-              <TrendingDown size={12} /> Best Value
-            </span>
-            <p className="text-xl font-extrabold text-slate-100">₹{recommendations.best_value?.price.toLocaleString('en-IN')}</p>
-            <p className="text-xs text-slate-400">{recommendations.best_value?.site_name}: {recommendations.best_value?.reason}</p>
-          </div>
-          <div
-            onClick={() => openProductPage(findStoreUrl(recommendations.highest_rated?.site_name))}
-            className={`p-5 rounded-2xl bg-amber-950/10 border border-amber-900/20 space-y-2 ${findStoreUrl(recommendations.highest_rated?.site_name) ? 'cursor-pointer hover:border-amber-500/50 transition' : ''}`}
-          >
-            <span className="text-[10px] font-bold text-amber-400 tracking-wider uppercase flex items-center gap-1">
-              <Star size={12} className="fill-amber-400" /> Highest Rated
-            </span>
-            <p className="text-xl font-extrabold text-slate-100">{recommendations.highest_rated?.rating}★</p>
-            <p className="text-xs text-slate-400">{recommendations.highest_rated?.site_name} Offer: {recommendations.highest_rated?.reason}</p>
-          </div>
-          <div
-            onClick={() => openProductPage(findStoreUrl(recommendations.fastest_delivery?.site_name))}
-            className={`p-5 rounded-2xl bg-blue-950/10 border border-blue-900/20 space-y-2 ${findStoreUrl(recommendations.fastest_delivery?.site_name) ? 'cursor-pointer hover:border-blue-500/50 transition' : ''}`}
-          >
-            <span className="text-[10px] font-bold text-blue-400 tracking-wider uppercase flex items-center gap-1">
-              <Zap size={12} /> Fastest Delivery
-            </span>
-            <p className="text-xl font-extrabold text-slate-100">{recommendations.fastest_delivery?.delivery_date}</p>
-            <p className="text-xs text-slate-400">Via {recommendations.fastest_delivery?.site_name}: {recommendations.fastest_delivery?.reason}</p>
-          </div>
-          <div className="p-5 rounded-2xl bg-cyan-950/20 border border-cyan-500/25 space-y-2 flex flex-col justify-between">
-            <div>
-              <span className="text-[10px] font-bold text-cyan-400 tracking-wider uppercase">AI Saving Tip</span>
-              <p className="text-xs font-semibold text-slate-200 mt-1">{recommendations.savings_recommendation}</p>
+      {recommendations && (
+        <div className="space-y-4">
+          <h3 className="text-lg font-extrabold text-slate-200 flex items-center gap-2">
+            <Award className="text-emerald-400" size={20} />
+            PriceVision AI Smart Recommendation
+          </h3>
+          <div className="grid md:grid-cols-4 gap-4">
+            <div
+              onClick={() => openProductPage(findStoreUrl(recommendations?.best_value?.site_name))}
+              className={`p-5 rounded-2xl bg-emerald-950/10 border border-emerald-900/20 space-y-2 ${findStoreUrl(recommendations?.best_value?.site_name) ? 'cursor-pointer hover:border-emerald-500/50 transition' : ''}`}
+            >
+              <span className="text-[10px] font-bold text-emerald-400 tracking-wider uppercase flex items-center gap-1">
+                <TrendingDown size={12} /> Best Value
+              </span>
+              <p className="text-xl font-extrabold text-slate-100">₹{Number(recommendations?.best_value?.price || 0).toLocaleString('en-IN')}</p>
+              <p className="text-xs text-slate-400">{recommendations?.best_value?.site_name}: {recommendations?.best_value?.reason}</p>
             </div>
-            {user && (
-              <button 
-                onClick={() => setAlertSet(true)}
-                disabled={alertSet}
-                className="flex items-center justify-center gap-1.5 mt-2 w-full py-1.5 rounded-lg bg-cyan-900/30 hover:bg-cyan-950 border border-cyan-500/40 text-[10px] font-bold text-cyan-300 transition"
-              >
-                <BellRing size={12} /> {alertSet ? "Price Drop Alert Active!" : "Set Price Alert"}
-              </button>
-            )}
+            <div
+              onClick={() => openProductPage(findStoreUrl(recommendations?.highest_rated?.site_name))}
+              className={`p-5 rounded-2xl bg-amber-950/10 border border-amber-900/20 space-y-2 ${findStoreUrl(recommendations?.highest_rated?.site_name) ? 'cursor-pointer hover:border-amber-500/50 transition' : ''}`}
+            >
+              <span className="text-[10px] font-bold text-amber-400 tracking-wider uppercase flex items-center gap-1">
+                <Star size={12} className="fill-amber-400" /> Highest Rated
+              </span>
+              <p className="text-xl font-extrabold text-slate-100">{recommendations?.highest_rated?.rating || '4.3'}★</p>
+              <p className="text-xs text-slate-400">{recommendations?.highest_rated?.site_name} Offer: {recommendations?.highest_rated?.reason}</p>
+            </div>
+            <div
+              onClick={() => openProductPage(findStoreUrl(recommendations?.fastest_delivery?.site_name))}
+              className={`p-5 rounded-2xl bg-blue-950/10 border border-blue-900/20 space-y-2 ${findStoreUrl(recommendations?.fastest_delivery?.site_name) ? 'cursor-pointer hover:border-blue-500/50 transition' : ''}`}
+            >
+              <span className="text-[10px] font-bold text-blue-400 tracking-wider uppercase flex items-center gap-1">
+                <Zap size={12} /> Fastest Delivery
+              </span>
+              <p className="text-xl font-extrabold text-slate-100">{recommendations?.fastest_delivery?.delivery_date || '2 Days'}</p>
+              <p className="text-xs text-slate-400">Via {recommendations?.fastest_delivery?.site_name}: {recommendations?.fastest_delivery?.reason}</p>
+            </div>
+            <div className="p-5 rounded-2xl bg-cyan-950/20 border border-cyan-500/25 space-y-2 flex flex-col justify-between">
+              <div>
+                <span className="text-[10px] font-bold text-cyan-400 tracking-wider uppercase">AI Saving Tip</span>
+                <p className="text-xs font-semibold text-slate-200 mt-1">{recommendations?.savings_recommendation || 'Compare offers below.'}</p>
+              </div>
+              {user && (
+                <button 
+                  onClick={() => setAlertSet(true)}
+                  disabled={alertSet}
+                  className="flex items-center justify-center gap-1.5 mt-2 w-full py-1.5 rounded-lg bg-cyan-900/30 hover:bg-cyan-950 border border-cyan-500/40 text-[10px] font-bold text-cyan-300 transition"
+                >
+                  <BellRing size={12} /> {alertSet ? "Price Drop Alert Active!" : "Set Price Alert"}
+                </button>
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Main Comparison Section: Filters & Product Cards Grid */}
       <div className="space-y-6">
@@ -593,31 +603,31 @@ export default function SearchResults({ searchData, onBack, onUpdateSearch }) {
                 </div>
 
                 {/* Card Center: Pricing Details */}
-                <div className="my-4 space-y-1.5">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-black text-slate-100">₹{item.price.toLocaleString('en-IN')}</span>
-                    {item.discount > 0 && (
-                      <>
-                        <span className="text-xs text-slate-500 line-through">₹{item.original_price.toLocaleString('en-IN')}</span>
-                        <span className="text-[10px] font-extrabold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">
-                          {item.discount}% OFF
-                        </span>
-                      </>
-                    )}
-                  </div>
-                  
-                  <div className="flex items-center gap-3 text-[10px] text-slate-400">
-                    <span className="flex items-center gap-0.5 text-amber-400 font-bold">
-                      <Star size={10} className="fill-amber-400" /> {item.rating}
-                    </span>
-                    <span>({item.reviews_count.toLocaleString('en-IN')} reviews)</span>
-                  </div>
+                  <div className="my-4 space-y-1.5">
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl font-black text-slate-100">₹{Number(item.price || 0).toLocaleString('en-IN')}</span>
+                      {item.discount > 0 && (
+                        <>
+                          <span className="text-xs text-slate-500 line-through">₹{Number(item.original_price || item.price || 0).toLocaleString('en-IN')}</span>
+                          <span className="text-[10px] font-extrabold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                            {item.discount}% OFF
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    
+                    <div className="flex items-center gap-3 text-[10px] text-slate-400">
+                      <span className="flex items-center gap-0.5 text-amber-400 font-bold">
+                        <Star size={10} className="fill-amber-400" /> {item.rating || '4.3'}
+                      </span>
+                      <span>({Number(item.reviews_count || 0).toLocaleString('en-IN')} reviews)</span>
+                    </div>
 
-                  <div className="text-[10px] text-slate-500 pt-1 space-y-0.5">
-                    <p>Delivery: <span className="text-slate-300 font-medium">{item.delivery_charge}</span> ({item.delivery_date})</p>
-                    <p>Stock: <span className={item.stock_status.toLowerCase().includes("out") ? "text-rose-500" : "text-emerald-500"}>{item.stock_status}</span></p>
+                    <div className="text-[10px] text-slate-500 pt-1 space-y-0.5">
+                      <p>Delivery: <span className="text-slate-300 font-medium">{item.delivery_charge || 'Free'}</span> ({item.delivery_date || '2-3 Days'})</p>
+                      <p>Stock: <span className={(item.stock_status || 'In Stock').toLowerCase().includes("out") ? "text-rose-500" : "text-emerald-500"}>{item.stock_status || 'In Stock'}</span></p>
+                    </div>
                   </div>
-                </div>
 
                 {/* Card Footer: Action Buttons */}
                 <div className="space-y-2 mt-2">

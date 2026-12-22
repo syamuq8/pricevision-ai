@@ -18,9 +18,22 @@ export default function Sidebar({ activeTab, setActiveTab }) {
       fetch('/api/notifications', {
         headers: { 'Authorization': `Bearer ${token}` }
       })
-      .then(res => res.json())
+      .then(async res => {
+        if (res.status === 401) {
+          logout();
+          return [];
+        }
+        if (!res.ok) return [];
+        const data = await res.json();
+        return Array.isArray(data) ? data : [];
+      })
       .then(data => setNotifications(data))
-      .catch(err => console.error("Error fetching notifications", err));
+      .catch(err => {
+        console.error("Error fetching notifications", err);
+        setNotifications([]);
+      });
+    } else {
+      setNotifications([]);
     }
   }, [token, activeTab]);
 
@@ -49,7 +62,8 @@ export default function Sidebar({ activeTab, setActiveTab }) {
     return true;
   });
 
-  const unreadCount = notifications.filter(n => !n.read).length;
+  const safeNotifications = Array.isArray(notifications) ? notifications : [];
+  const unreadCount = safeNotifications.filter(n => !n.read).length;
 
   return (
     <>
@@ -146,10 +160,10 @@ export default function Sidebar({ activeTab, setActiveTab }) {
                           <span>Alerts</span>
                           <button onClick={() => setShowNotifications(false)} className="text-slate-500 hover:text-slate-900">✕</button>
                         </h4>
-                        {notifications.length === 0 ? (
+                        {safeNotifications.length === 0 ? (
                           <p className="text-slate-500 text-center py-2">No alerts yet</p>
                         ) : (
-                          notifications.map(n => (
+                          safeNotifications.map(n => (
                             <div 
                               key={n.id} 
                               onClick={() => !n.read && markAsRead(n.id)}
